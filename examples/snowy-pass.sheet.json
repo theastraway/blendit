@@ -5,31 +5,313 @@
   "style": "Photoreal, cinematic, cold blue dawn light over a high mountain pass, snow dust in the air, 35mm film grain.",
   "sound": "Two engines screaming over gravel and snow, tyres crunching, wind gusts, no music, all continuing to the very last frame",
   "cast": [
-    { "id": "rally", "type": "car", "name": "Rally car", "desc": "a red 90s rally hatchback with roof lights",
-      "path": [[-70, -6, 0], [-45, -10, 3], [-20, -4, 6], [0, 6, 9], [22, 10, 12], [45, 4, 15], [70, -6, 18], [95, -10, 21]] },
-    { "id": "chaser", "type": "car", "name": "Chase SUV", "desc": "a black armoured SUV",
-      "path": [[-92, -2, 0], [-67, -7, 3], [-42, -9, 6], [-20, -3, 9], [2, 7, 12], [25, 10, 15], [48, 3, 18], [72, -6, 21]] }
+    {
+      "id": "rally",
+      "type": "car",
+      "name": "Rally car",
+      "desc": "a red 90s rally hatchback with roof lights",
+      "path": [
+        [
+          -70,
+          -6,
+          0
+        ],
+        [
+          -45,
+          -10,
+          3
+        ],
+        [
+          -20,
+          -4,
+          6
+        ],
+        [
+          0,
+          6,
+          9
+        ],
+        [
+          22,
+          10,
+          12
+        ],
+        [
+          45,
+          4,
+          15
+        ],
+        [
+          70,
+          -6,
+          18
+        ],
+        [
+          95,
+          -10,
+          21
+        ]
+      ]
+    },
+    {
+      "id": "chaser",
+      "type": "car",
+      "name": "Chase SUV",
+      "desc": "a black armoured SUV",
+      "path": [
+        [
+          -92,
+          -2,
+          0
+        ],
+        [
+          -67,
+          -7,
+          3
+        ],
+        [
+          -42,
+          -9,
+          6
+        ],
+        [
+          -20,
+          -3,
+          9
+        ],
+        [
+          2,
+          7,
+          12
+        ],
+        [
+          25,
+          10,
+          15
+        ],
+        [
+          48,
+          3,
+          18
+        ],
+        [
+          72,
+          -6,
+          21
+        ]
+      ]
+    }
   ],
   "props": [
-    { "type": "tree", "at": [-50, 4] }, { "type": "tree", "at": [-38, -20] }, { "type": "tree", "at": [-28, 6], "scale": 1.3 },
-    { "type": "tree", "at": [-6, -9] }, { "type": "tree", "at": [-4, -12], "scale": 0.8 },
-    { "type": "tree", "at": [12, 18] }, { "type": "tree", "at": [30, 0] }, { "type": "tree", "at": [36, 20], "scale": 1.4 },
-    { "type": "rock", "at": [8, 0], "scale": 1.6 }, { "type": "rock", "at": [55, -6], "scale": 2 },
-    { "type": "tree", "at": [62, 8] }, { "type": "tree", "at": [80, -16], "scale": 1.2 },
-    { "type": "tower", "at": [10, -160], "scale": [6, 1.5, 4], "name": "Mountain ridge" }
+    {
+      "type": "rock",
+      "at": [
+        9.5,
+        2.5
+      ],
+      "scale": 1.5,
+      "name": "Rock at the bend"
+    },
+    {
+      "type": "rock",
+      "at": [
+        55,
+        -11
+      ],
+      "scale": 1.8
+    },
+    {
+      "type": "mountain",
+      "at": [
+        -210,
+        -330
+      ],
+      "scale": [
+        1.3,
+        1.4,
+        1.1
+      ],
+      "name": "Mountain"
+    },
+    {
+      "type": "mountain",
+      "at": [
+        -40,
+        -400
+      ],
+      "scale": [
+        1.6,
+        1.9,
+        1.3
+      ],
+      "name": "Mountain"
+    },
+    {
+      "type": "mountain",
+      "at": [
+        120,
+        -360
+      ],
+      "scale": [
+        1.2,
+        1.3,
+        1
+      ],
+      "name": "Mountain"
+    },
+    {
+      "type": "mountain",
+      "at": [
+        260,
+        -290
+      ],
+      "scale": [
+        1.4,
+        1.1,
+        1.2
+      ],
+      "name": "Mountain"
+    },
+    {
+      "type": "mountain",
+      "at": [
+        -360,
+        -120
+      ],
+      "scale": [
+        1.3,
+        1.2,
+        1.3
+      ],
+      "name": "Mountain"
+    },
+    {
+      "type": "mountain",
+      "at": [
+        360,
+        -60
+      ],
+      "scale": [
+        1.2,
+        1.5,
+        1.2
+      ],
+      "name": "Mountain"
+    },
+    {
+      "type": "mountain",
+      "at": [
+        -240,
+        320
+      ],
+      "scale": [
+        1.5,
+        1.2,
+        1.2
+      ],
+      "name": "Mountain"
+    },
+    {
+      "type": "mountain",
+      "at": [
+        160,
+        380
+      ],
+      "scale": [
+        1.4,
+        1.6,
+        1.2
+      ],
+      "name": "Mountain"
+    }
   ],
   "shots": [
-    { "len": 3.5, "preset": "establishing", "subject": "rally", "name": "Establishing the pass",
-      "what": "A red rally car drifts out of a hairpin on a snowy mountain pass at dawn, a black SUV a few lengths behind." },
-    { "len": 4, "preset": "wheel-level-chase", "subject": "rally", "name": "Wheel-level chase",
+    {
+      "len": 3.5,
+      "preset": "establishing",
+      "subject": "rally",
+      "name": "Establishing the pass",
+      "what": "A red rally car drifts out of a hairpin on a snowy mountain pass at dawn, a black SUV a few lengths behind."
+    },
+    {
+      "len": 4,
+      "preset": "wheel-level-chase",
+      "subject": "rally",
+      "name": "Wheel-level chase",
       "what": "Snow sprays off the front tyre as the rally car fishtails; the SUV's headlights fill the rear window.",
-      "fix": "Keep the camera locked to the side of the car, it never drops behind." },
-    { "len": 3.5, "preset": "dive", "subject": "chaser", "name": "Dive onto the chaser",
-      "what": "The SUV rams the rally car's rear bumper, both cars twitch sideways." },
-    { "len": 4, "preset": "bullet-time", "subject": "rally", "name": "Bullet time at the rock",
-      "what": "The rally car clips the rock and flies for a moment, snow hanging in the air in slow motion." },
-    { "len": 4.5, "preset": "follow-and-reveal", "subject": "rally", "name": "Follow and reveal the valley",
-      "what": "The rally car lands and races on, the camera rising to reveal the whole valley and the SUV spinning out behind. The car disappears over the crest; hold on the valley." }
+      "fix": "Keep the camera locked to the side of the car, it never drops behind."
+    },
+    {
+      "len": 3.5,
+      "preset": "dive",
+      "subject": "chaser",
+      "name": "Dive onto the chaser",
+      "what": "The SUV rams the rally car's rear bumper, both cars twitch sideways."
+    },
+    {
+      "len": 4,
+      "preset": "bullet-time",
+      "subject": "rally",
+      "name": "Bullet time at the rock",
+      "what": "The rally car clips the rock and flies for a moment, snow hanging in the air in slow motion."
+    },
+    {
+      "len": 4.5,
+      "preset": "follow-and-reveal",
+      "subject": "rally",
+      "name": "Follow and reveal the valley",
+      "what": "The rally car lands and races on, the camera rising to reveal the whole valley and the SUV spinning out behind. The car disappears over the crest; hold on the valley."
+    }
   ],
-  "beats": [3.5, 7.5, 11, 15]
+  "beats": [
+    3.5,
+    7.5,
+    11,
+    15
+  ],
+  "roads": [
+    {
+      "follow": "rally",
+      "width": 9,
+      "banks": 1.1,
+      "extend": [
+        40,
+        40
+      ]
+    }
+  ],
+  "dress": [
+    {
+      "road": 0,
+      "type": "tree",
+      "name": "Pine",
+      "every": 8,
+      "offset": [
+        11,
+        30
+      ],
+      "scale": [
+        0.8,
+        1.5
+      ],
+      "seed": 7,
+      "density": 0.8
+    },
+    {
+      "road": 0,
+      "type": "rock",
+      "name": "Boulder",
+      "every": 21,
+      "offset": [
+        8.5,
+        13
+      ],
+      "scale": [
+        0.7,
+        1.4
+      ],
+      "seed": 3,
+      "density": 0.6
+    }
+  ]
 }

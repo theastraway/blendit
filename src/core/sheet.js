@@ -5,11 +5,14 @@
 //   "cast":  [{ "id": "car", "type": "car", "name": "Rally car", "desc": "red 90s rally hatchback",
 //               "path": [[x, z, s], ...] | "at": [x, z], "face": deg, "pose": "stand", "poses": [[s, "run"], ...] }],
 //   "props": [{ "type": "tree", "at": [x, z], "rot": 0, "scale": 1 }],
+//   "roads": [{ "follow": "car", "width": 9, "banks": 1.2, "extend": [30, 30] } | { "points": [[x, z], ...], "width": 8 }],
+//   "dress": [{ "road": 0, "type": "tree", "every": 12, "offset": [9, 20], "scale": [0.8, 1.4], "seed": 1, "keepClear": [[x, z, r]] }],
 //   "shots": [{ "len": 4, "preset": "wheel-level-chase", "subject": "car", "speed": "slow-mo-hit",
 //               "name": "...", "what": "...", "fix": "...", "cut": true }],
 //   "beats": [1.0, 2.5]
 // }
 import { CATALOG, newObject, newProject, newShot, normalizeProject, sortProject, uid } from './model.js';
+import { roadAlong, dressRoad } from './roads.js';
 import { applyCameraPreset, applySpeedPreset, PRESETS_BY_ID, SPEED_BY_ID, firstSubject } from './presets.js';
 
 export function validateSheet(sheet) {
@@ -25,6 +28,14 @@ export function validateSheet(sheet) {
     if (!c.path && !c.at) errs.push(`Cast "${c.id}": give "at": [x, z] or "path": [[x, z, seconds], ...].`);
   }
   for (const pr of sheet.props || []) if (!CATALOG[pr.type]) errs.push(`Prop: unknown type "${pr.type}".`);
+  (sheet.roads || []).forEach((r, i) => {
+    if (r.follow && !ids.has(r.follow)) errs.push(`Road ${i + 1}: "follow" names "${r.follow}", which is not in the cast.`);
+    if (!r.follow && !(Array.isArray(r.points) && r.points.length >= 2)) errs.push(`Road ${i + 1}: give "follow": castId or "points": [[x, z], ...] (two or more).`);
+  });
+  (sheet.dress || []).forEach((d, i) => {
+    if (!CATALOG[d.type]) errs.push(`Dress ${i + 1}: unknown type "${d.type}".`);
+    if (!(sheet.roads || [])[d.road || 0]) errs.push(`Dress ${i + 1}: road ${d.road || 0} does not exist.`);
+  });
   (sheet.shots || []).forEach((s, i) => {
     if (!(s.len > 0)) errs.push(`Shot ${i + 1}: "len" (seconds) must be > 0.`);
     if (s.preset && !PRESETS_BY_ID[s.preset]) errs.push(`Shot ${i + 1}: unknown preset "${s.preset}". Presets: ${Object.keys(PRESETS_BY_ID).join(', ')}.`);
@@ -65,7 +76,16 @@ export function buildFromSheet(sheet, name) {
     o.keys.sort((a, b) => a.s - b.s);
     p.objects.push(o);
   }
-  for (const pr of sheet.props || []) {
+  p.world.roads = (sheet.roads || []).map((r) => {
+    const points = r.follow ? roadAlong(p.objects.find((o) => o.id === r.follow), r.extend ?? [30, 30]) : r.points;
+    return { width: r.width || 8, banks: r.banks || 0, points, ...(r.color ? { color: r.color } : {}) };
+  }).filter((r) => r.points && r.points.length >= 2);
+  const props = [...(sheet.props || [])];
+  for (const d of sheet.dress || []) {
+    const road = p.world.roads[d.road || 0];
+    if (road) for (const x of dressRoad(road, d)) props.push({ type: d.type, at: x.at, rot: x.rot, scale: x.scale, name: d.name });
+  }
+  for (const pr of props) {
     const o = newObject(pr.type, { name: pr.name || CATALOG[pr.type].label, pos: [pr.at[0], pr.y || 0, pr.at[1]], rotY: pr.rot || 0 });
     if (pr.scale) o.scale = Array.isArray(pr.scale) ? pr.scale : [pr.scale, pr.scale, pr.scale];
     o.autoHeading = false;

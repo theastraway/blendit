@@ -23,45 +23,105 @@
    "desc": "a man in his fifties in a grey suit"
   },
   {
-   "id": "table_7msnr8hyl3",
+   "id": "table_8c0zc2fc83",
    "type": "table",
    "name": "Table",
    "desc": ""
   },
   {
-   "id": "chair_7msnrxe264",
+   "id": "chair_8c0zcmjxb4",
    "type": "chair",
    "name": "Chair",
    "desc": ""
   },
   {
-   "id": "chair_7msnrsmqv5",
+   "id": "chair_8c0zcdubt5",
    "type": "chair",
    "name": "Chair",
    "desc": ""
   },
   {
-   "id": "wall_7msnre8iw6",
+   "id": "table_8c0zcok1i6",
+   "type": "table",
+   "name": "Table",
+   "desc": ""
+  },
+  {
+   "id": "table_8c0zc5sdj7",
+   "type": "table",
+   "name": "Table",
+   "desc": ""
+  },
+  {
+   "id": "box_8c0zctguq8",
+   "type": "box",
+   "name": "Counter",
+   "desc": ""
+  },
+  {
+   "id": "wall_8c0zcn9fd9",
    "type": "wall",
    "name": "Window wall",
    "desc": ""
   },
   {
-   "id": "table_7msnr5o4r7",
+   "id": "wall_8c0zc3t05a",
+   "type": "wall",
+   "name": "Back wall",
+   "desc": ""
+  },
+  {
+   "id": "wall_8c0zc7dgsb",
+   "type": "wall",
+   "name": "Side wall",
+   "desc": ""
+  },
+  {
+   "id": "wall_8c0zc7jtsc",
+   "type": "wall",
+   "name": "Side wall",
+   "desc": ""
+  },
+  {
+   "id": "chair_8c0zc9vgrd",
+   "type": "chair",
+   "name": "Chair",
+   "desc": ""
+  },
+  {
+   "id": "chair_8c0zcz5nge",
+   "type": "chair",
+   "name": "Chair",
+   "desc": ""
+  },
+  {
+   "id": "chair_8c0zcn1vcf",
+   "type": "chair",
+   "name": "Chair",
+   "desc": ""
+  },
+  {
+   "id": "chair_8c0zc260ug",
+   "type": "chair",
+   "name": "Chair",
+   "desc": ""
+  },
+  {
+   "id": "table_8c0zcb9ivh",
    "type": "table",
    "name": "Table",
    "desc": ""
   },
   {
-   "id": "table_7msnr16ai8",
-   "type": "table",
-   "name": "Table",
+   "id": "chair_8c0zchncyi",
+   "type": "chair",
+   "name": "Chair",
    "desc": ""
   },
   {
-   "id": "box_7msnrm8un9",
-   "type": "box",
-   "name": "Counter",
+   "id": "cylinder_8c0zcrxqoj",
+   "type": "cylinder",
+   "name": "Plant pot",
    "desc": ""
   }
  ],
@@ -199,35 +259,35 @@
  ],
  "notes": [
   {
-   "id": "note_7msnrgtolh",
+   "id": "note_8c0zdwn6er",
    "t0": 0,
    "t1": 3.5,
    "what": "A quiet cafe in the late afternoon; Maya and Theo sit across a small table.",
    "fix": ""
   },
   {
-   "id": "note_7msnstg8rk",
+   "id": "note_8c0zdw6hpu",
    "t0": 3.5,
    "t1": 7,
    "what": "Theo slides an envelope across the table. Theo says, in a low calm voice: \"It's everything you asked for.\"",
    "fix": ""
   },
   {
-   "id": "note_7msnsuu82n",
+   "id": "note_8c0zdhfs7x",
    "t0": 7,
    "t1": 11,
    "what": "Maya looks at the envelope, then up at him, not touching it.",
    "fix": ""
   },
   {
-   "id": "note_7msnsrkssq",
+   "id": "note_8c0zdak1r10",
    "t0": 11,
    "t1": 15,
    "what": "Theo leans back and waits, a faint smile.",
    "fix": ""
   },
   {
-   "id": "note_7msns3bmct",
+   "id": "note_8c0ze1nec13",
    "t0": 15,
    "t1": 19,
    "what": "Maya says, in a quiet American accent: \"Then why does it feel like a trap?\" Hold on her face as the room goes silent.",
@@ -250,6 +310,13 @@
    "Every cut lands on a beat marker."
   ]
  },
- "issues": [],
+ "issues": [
+  {
+   "level": "info",
+   "where": "shot 1 (0-3.5 s)",
+   "msg": "Maya is small in frame (2.6%), as a Establishing shot intends.",
+   "fix": "Fine for a reveal; make sure the model knows where to look."
+  }
+ ],
  "prompt": "5 shots joined by hard cuts, 19 seconds, 16:9. \"The Offer\".\nVideo1 is a grey 3D blockout: follow its camera path, lens, framing, timing and the blocking of every subject exactly, and replace every grey placeholder with real, fully detailed people, vehicles and places.\nCast: Maya is a woman in her thirties in a dark green coat; Theo is a man in his fifties in a grey suit.\nStyle: Photoreal, warm late-afternoon light through cafe windows, shallow depth of field, 50mm film look.\nShot 1 (0-3.5 s), Establishing the cafe: 24 mm wide lens, 2.4 m up, extreme wide shot of Maya from 6 m, keeping Maya framed, shallow focus at f/2. A quiet cafe in the late afternoon; Maya and Theo sit across a small table.\nShot 2 (3.5-7 s), Two-shot: 35 mm normal lens, at 1.6 m, eye level, locked off, shallow focus at f/2. Theo slides an envelope across the table. Theo says, in a low calm voice: \"It's everything you asked for.\"\nShot 3 (7-11 s), Over Theo's shoulder on Maya: 50 mm normal lens, at 1.6 m, eye level, full shot of Maya from 2.4 m, keeping Maya framed, locked off, shallow focus at f/2. Maya looks at the envelope, then up at him, not touching it.\nShot 4 (11-15 s), Over Maya's shoulder on Theo: 50 mm normal lens, at 1.6 m, eye level, full shot of Theo from 2.4 m, keeping Theo framed, locked off, shallow focus at f/2. Theo leans back and waits, a faint smile.\nShot 5 (15-19 s), Close-up on Maya: 85 mm portrait telephoto lens, at 1.3 m, eye level, medium close-up of Maya from 1.8 m, keeping Maya framed, locked off, shallow focus at f/2. Maya says, in a quiet American accent: \"Then why does it feel like a trap?\" Hold on her face as the room goes silent. Camera note: Static, no camera movement beyond a slow drift.\nSound: Quiet cafe room tone, cups on saucers, a coffee machine hissing in the background, no music, continuing to the very last frame.\nNo subtitles, no on-screen text, no logos, no grey placeholder look in the final image."
 }

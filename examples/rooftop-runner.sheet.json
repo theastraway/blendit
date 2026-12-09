@@ -5,34 +5,597 @@
   "style": "Photoreal, cinematic night city, wet rooftops, neon spill from below, anamorphic flares.",
   "sound": "Footsteps on wet gravel, heavy breathing, distant sirens, a single deep hit on the landing, continuing to the very last frame",
   "cast": [
-    { "id": "runner", "type": "person", "name": "Runner", "desc": "a courier in a dark hooded jacket with a messenger bag",
-      "path": [[-30, 0, 0], [-27, 0, 1.6], [-14, 0, 4], [-2, 0, 6], [4, 0, 7], [7, 1.4, 7.6], [10, 0.2, 8.2], [12, 0, 8.6], [22, 0, 10.6], [30, 0, 12.2]],
-      "poses": [[0, "crouch"], [1.6, "auto"], [7.5, "arms-up"], [8.6, "auto"]] },
-    { "id": "drone", "type": "ball", "name": "Security drone", "desc": "a small black quadcopter with a red light", "y": 3,
-      "path": [[-40, 6, 0, 0], [-34, 5, 0, 3], [-20, 4, 2, 6], [-4, 4, 0, 8], [12, 5, -2, 10], [26, 5, 0, 12.4]] }
+    {
+      "id": "runner",
+      "type": "person",
+      "name": "Runner",
+      "desc": "a courier in a dark hooded jacket with a messenger bag",
+      "path": [
+        [
+          -30,
+          0,
+          0
+        ],
+        [
+          -27,
+          0,
+          1.6
+        ],
+        [
+          -14,
+          0,
+          4
+        ],
+        [
+          -2,
+          0,
+          6
+        ],
+        [
+          4,
+          0,
+          7
+        ],
+        [
+          7,
+          1.4,
+          7.6
+        ],
+        [
+          10,
+          0.2,
+          8.2
+        ],
+        [
+          12,
+          0,
+          8.6
+        ],
+        [
+          22,
+          0,
+          10.6
+        ],
+        [
+          30,
+          0,
+          12.2
+        ]
+      ],
+      "poses": [
+        [
+          0,
+          "crouch"
+        ],
+        [
+          1.6,
+          "auto"
+        ],
+        [
+          7.5,
+          "arms-up"
+        ],
+        [
+          8.6,
+          "auto"
+        ]
+      ]
+    },
+    {
+      "id": "drone",
+      "type": "ball",
+      "name": "Security drone",
+      "desc": "a small black quadcopter with a red light",
+      "y": 3,
+      "path": [
+        [
+          -40,
+          6,
+          0,
+          0
+        ],
+        [
+          -34,
+          5,
+          0,
+          3
+        ],
+        [
+          -20,
+          4,
+          2,
+          6
+        ],
+        [
+          -4,
+          4,
+          0,
+          8
+        ],
+        [
+          12,
+          5,
+          -2,
+          10
+        ],
+        [
+          26,
+          5,
+          0,
+          12.4
+        ]
+      ]
+    }
   ],
   "props": [
-    { "type": "crate", "at": [-12, 1.6], "name": "AC unit" },
-    { "type": "crate", "at": [-12, -1.6], "name": "AC unit" },
-    { "type": "barrier", "at": [-30, 6], "name": "Parapet", "scale": [4, 1, 1] },
-    { "type": "barrier", "at": [-10, 7], "name": "Parapet", "scale": [4, 1, 1] },
-    { "type": "water", "at": [7, 0], "y": -0.2, "scale": [0.1, 1, 1], "name": "Gap between roofs" },
-    { "type": "lamp", "at": [18, 4] },
-    { "type": "tower", "at": [40, -40] }, { "type": "tower", "at": [-20, -55], "scale": [1.5, 1.3, 1] },
-    { "type": "building", "at": [60, 20], "scale": [2, 1.5, 2] }, { "type": "tower", "at": [10, 60], "scale": [1, 0.8, 1] }
+    {
+      "type": "barrier",
+      "at": [
+        -28,
+        -8
+      ],
+      "name": "Parapet",
+      "scale": [
+        4,
+        1,
+        1
+      ]
+    },
+    {
+      "type": "barrier",
+      "at": [
+        -28,
+        8
+      ],
+      "name": "Parapet",
+      "scale": [
+        4,
+        1,
+        1
+      ]
+    },
+    {
+      "type": "barrier",
+      "at": [
+        -16,
+        -8
+      ],
+      "name": "Parapet",
+      "scale": [
+        4,
+        1,
+        1
+      ]
+    },
+    {
+      "type": "barrier",
+      "at": [
+        -16,
+        8
+      ],
+      "name": "Parapet",
+      "scale": [
+        4,
+        1,
+        1
+      ]
+    },
+    {
+      "type": "barrier",
+      "at": [
+        -4,
+        -8
+      ],
+      "name": "Parapet",
+      "scale": [
+        4,
+        1,
+        1
+      ]
+    },
+    {
+      "type": "barrier",
+      "at": [
+        -4,
+        8
+      ],
+      "name": "Parapet",
+      "scale": [
+        4,
+        1,
+        1
+      ]
+    },
+    {
+      "type": "barrier",
+      "at": [
+        -34.5,
+        0
+      ],
+      "rot": 90,
+      "name": "Parapet",
+      "scale": [
+        5.4,
+        1,
+        1
+      ]
+    },
+    {
+      "type": "crate",
+      "at": [
+        -12,
+        2.2
+      ],
+      "name": "AC unit"
+    },
+    {
+      "type": "crate",
+      "at": [
+        -12,
+        -2.2
+      ],
+      "name": "AC unit"
+    },
+    {
+      "type": "crate",
+      "at": [
+        -22,
+        5.5
+      ],
+      "name": "AC unit"
+    },
+    {
+      "type": "cylinder",
+      "at": [
+        -26,
+        -5
+      ],
+      "scale": [
+        3.5,
+        2.6,
+        3.5
+      ],
+      "name": "Water tank"
+    },
+    {
+      "type": "cylinder",
+      "at": [
+        -7,
+        5.5
+      ],
+      "scale": [
+        0.6,
+        1,
+        0.6
+      ],
+      "name": "Vent"
+    },
+    {
+      "type": "cylinder",
+      "at": [
+        -18,
+        -5.5
+      ],
+      "scale": [
+        0.6,
+        1,
+        0.6
+      ],
+      "name": "Vent"
+    },
+    {
+      "type": "box",
+      "at": [
+        -31,
+        5
+      ],
+      "scale": [
+        3.2,
+        2.8,
+        3.2
+      ],
+      "name": "Stair bulkhead"
+    },
+    {
+      "type": "box",
+      "at": [
+        -3,
+        -5.5
+      ],
+      "scale": [
+        4,
+        0.6,
+        2.5
+      ],
+      "name": "Skylight"
+    },
+    {
+      "type": "water",
+      "at": [
+        7,
+        0
+      ],
+      "y": -0.2,
+      "scale": [
+        0.1,
+        1,
+        0.5
+      ],
+      "name": "Gap between roofs"
+    },
+    {
+      "type": "barrier",
+      "at": [
+        16,
+        -8
+      ],
+      "name": "Parapet",
+      "scale": [
+        4,
+        1,
+        1
+      ]
+    },
+    {
+      "type": "barrier",
+      "at": [
+        16,
+        8
+      ],
+      "name": "Parapet",
+      "scale": [
+        4,
+        1,
+        1
+      ]
+    },
+    {
+      "type": "barrier",
+      "at": [
+        28,
+        -8
+      ],
+      "name": "Parapet",
+      "scale": [
+        4,
+        1,
+        1
+      ]
+    },
+    {
+      "type": "barrier",
+      "at": [
+        28,
+        8
+      ],
+      "name": "Parapet",
+      "scale": [
+        4,
+        1,
+        1
+      ]
+    },
+    {
+      "type": "crate",
+      "at": [
+        13,
+        2.3
+      ],
+      "name": "AC unit"
+    },
+    {
+      "type": "crate",
+      "at": [
+        13,
+        -2.3
+      ],
+      "name": "AC unit"
+    },
+    {
+      "type": "lamp",
+      "at": [
+        19,
+        4.5
+      ],
+      "name": "Roof light"
+    },
+    {
+      "type": "cylinder",
+      "at": [
+        25,
+        -5
+      ],
+      "scale": [
+        0.6,
+        1,
+        0.6
+      ],
+      "name": "Vent"
+    },
+    {
+      "type": "box",
+      "at": [
+        31,
+        5
+      ],
+      "scale": [
+        3.2,
+        2.8,
+        3.2
+      ],
+      "name": "Stair bulkhead"
+    },
+    {
+      "type": "tower",
+      "at": [
+        78,
+        -78
+      ]
+    },
+    {
+      "type": "tower",
+      "at": [
+        -38,
+        -103
+      ],
+      "scale": [
+        1.5,
+        1.3,
+        1
+      ]
+    },
+    {
+      "type": "tower",
+      "at": [
+        18,
+        109
+      ],
+      "scale": [
+        1,
+        0.8,
+        1
+      ]
+    },
+    {
+      "type": "building",
+      "at": [
+        102,
+        42
+      ],
+      "scale": [
+        2,
+        1.5,
+        2
+      ]
+    },
+    {
+      "type": "tower",
+      "at": [
+        -109,
+        16
+      ],
+      "scale": [
+        1.4,
+        1.1,
+        1.4
+      ]
+    },
+    {
+      "type": "building",
+      "at": [
+        -97,
+        -53
+      ],
+      "scale": [
+        2.5,
+        1.2,
+        2
+      ]
+    },
+    {
+      "type": "tower",
+      "at": [
+        108,
+        -22
+      ],
+      "scale": [
+        1.2,
+        1.5,
+        1.2
+      ]
+    },
+    {
+      "type": "building",
+      "at": [
+        -65,
+        89
+      ],
+      "scale": [
+        2.5,
+        1,
+        2
+      ]
+    },
+    {
+      "type": "tower",
+      "at": [
+        98,
+        49
+      ],
+      "scale": [
+        1.3,
+        1.8,
+        1.3
+      ]
+    },
+    {
+      "type": "building",
+      "at": [
+        28,
+        -106
+      ],
+      "scale": [
+        3,
+        1.4,
+        2
+      ]
+    },
+    {
+      "type": "tower",
+      "at": [
+        -92,
+        -61
+      ],
+      "scale": [
+        1.5,
+        2,
+        1.5
+      ]
+    }
   ],
   "shots": [
-    { "len": 3, "preset": "low-hero", "subject": "runner", "name": "Low hero start",
-      "what": "The runner crouches at the edge of the roof, then explodes into a sprint." },
-    { "len": 3.5, "preset": "follow-and-reveal", "subject": "runner", "name": "Follow over the roof",
-      "what": "The runner sprints across the wet rooftop; the security drone swoops in behind." },
-    { "len": 3, "preset": "threading-the-needle", "subject": "runner", "name": "Through the AC units",
-      "what": "The camera shoots through the gap between two humming AC units and finds the runner." },
-    { "len": 4.5, "preset": "hero-arc", "subject": "runner", "speed": "hang-time", "name": "Hang time over the gap",
+    {
+      "len": 3,
+      "preset": "low-hero",
+      "subject": "runner",
+      "name": "Low hero start",
+      "what": "The runner crouches at the edge of the roof, then explodes into a sprint."
+    },
+    {
+      "len": 3.5,
+      "preset": "follow-and-reveal",
+      "subject": "runner",
+      "name": "Follow over the roof",
+      "what": "The runner sprints across the wet rooftop; the security drone swoops in behind."
+    },
+    {
+      "len": 3,
+      "preset": "threading-the-needle",
+      "subject": "runner",
+      "name": "Through the AC units",
+      "what": "The camera shoots through the gap between two humming AC units and finds the runner."
+    },
+    {
+      "len": 4.5,
+      "preset": "hero-arc",
+      "subject": "runner",
+      "speed": "hang-time",
+      "name": "Hang time over the gap",
       "what": "The runner leaps the gap between two buildings, hanging in mid-air in slow motion over the glowing street far below.",
-      "fix": "Keep the arc slow; the runner stays centre frame." },
-    { "len": 4, "preset": "pull-back-reveal", "subject": "runner", "name": "Pull-back reveal",
-      "what": "The runner lands, rolls and keeps running; the camera pulls back to reveal the whole skyline as the drone loses them. End on the runner small against the city." }
+      "fix": "Keep the arc slow; the runner stays centre frame."
+    },
+    {
+      "len": 4,
+      "preset": "pull-back-reveal",
+      "subject": "runner",
+      "name": "Pull-back reveal",
+      "what": "The runner lands, rolls and keeps running; the camera pulls back to reveal the whole skyline as the drone loses them. End on the runner small against the city."
+    }
   ],
-  "beats": [3, 6.5, 9.5, 14]
+  "beats": [
+    3,
+    6.5,
+    9.5,
+    14
+  ]
 }

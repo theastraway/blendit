@@ -12,6 +12,7 @@ export function uid(prefix = 'id') {
 // Grey-box catalog. `parts` are simple primitives in the object's local frame (Y-up, +Z forward),
 // used by the Blender exporter and by the editor for every type except the articulated person.
 // shape: box [w,h,d] | cyl [radius, height] | sphere [radius] | cone [radius, height]
+//        profile: side outline `pts` [[z, y], ...] extruded across `width` (x); `tone` darkens a part (windows)
 export const CATALOG = {
   person: {
     label: 'Person', height: 1.8, aim: 1.5, eye: 1.65, size: [0.5, 1.8, 0.3], subject: true,
@@ -28,8 +29,9 @@ export const CATALOG = {
   car: {
     label: 'Car', height: 1.45, aim: 0.8, size: [1.9, 1.45, 4.5], subject: true,
     parts: [
-      { shape: 'box', size: [1.85, 0.6, 4.4], at: [0, 0.55, 0] },
-      { shape: 'box', size: [1.6, 0.5, 2.2], at: [0, 1.1, -0.25] },
+      // side profile [z, y] extruded across the width: bumper, bonnet, windscreen, roof, rear screen, boot
+      { shape: 'profile', width: 1.8, at: [0, 0, 0], pts: [[-2.2, 0.3], [2.2, 0.3], [2.25, 0.62], [2.12, 0.82], [0.95, 0.97], [0.18, 1.4], [-1.15, 1.4], [-1.95, 1.0], [-2.25, 0.92]] },
+      { shape: 'profile', width: 1.83, at: [0, 0, 0], tone: 0.55, pts: [[0.82, 1.0], [0.16, 1.34], [-1.1, 1.34], [-1.78, 1.02]] },
       { shape: 'cyl', size: [0.34, 0.26], at: [-0.88, 0.34, 1.4], rot: [0, 0, 90], wheel: true },
       { shape: 'cyl', size: [0.34, 0.26], at: [0.88, 0.34, 1.4], rot: [0, 0, 90], wheel: true },
       { shape: 'cyl', size: [0.34, 0.26], at: [-0.88, 0.34, -1.4], rot: [0, 0, 90], wheel: true },
@@ -39,7 +41,8 @@ export const CATALOG = {
   truck: {
     label: 'Truck', height: 3.2, aim: 1.6, size: [2.5, 3.2, 9], subject: true,
     parts: [
-      { shape: 'box', size: [2.4, 2.4, 2.2], at: [0, 1.6, 3.3] },
+      { shape: 'profile', width: 2.4, at: [0, 0, 0], pts: [[2.05, 0.55], [4.5, 0.55], [4.5, 1.5], [4.2, 2.75], [2.05, 2.8]] },
+      { shape: 'profile', width: 2.42, at: [0, 0, 0], tone: 0.55, pts: [[4.22, 1.65], [4.02, 2.55], [3.2, 2.58], [3.2, 1.65]] },
       { shape: 'box', size: [2.5, 2.8, 6.4], at: [0, 1.9, -1.2] },
       { shape: 'cyl', size: [0.5, 0.35], at: [-1.1, 0.5, 3.2], rot: [0, 0, 90], wheel: true },
       { shape: 'cyl', size: [0.5, 0.35], at: [1.1, 0.5, 3.2], rot: [0, 0, 90], wheel: true },
@@ -63,6 +66,7 @@ export const CATALOG = {
   wall: { label: 'Wall', height: 3, aim: 1.5, size: [6, 3, 0.3], parts: [{ shape: 'box', size: [6, 3, 0.3], at: [0, 1.5, 0] }] },
   ramp: { label: 'Ramp', height: 1, aim: 0.5, size: [2.5, 1, 4], parts: [{ shape: 'box', size: [2.5, 0.2, 4.2], at: [0, 0.5, 0], rot: [14, 0, 0] }] },
   tree: { label: 'Tree', height: 6, aim: 3, size: [3, 6, 3], parts: [{ shape: 'cyl', size: [0.18, 2], at: [0, 1, 0] }, { shape: 'cone', size: [1.5, 4.2], at: [0, 3.9, 0] }] },
+  mountain: { label: 'Mountain', height: 60, aim: 30, size: [140, 60, 140], parts: [{ shape: 'cone', size: [70, 60], at: [0, 30, 0], seg: 7 }] },
   rock: { label: 'Rock', height: 1.4, aim: 0.7, size: [2, 1.4, 1.6], parts: [{ shape: 'sphere', size: [1], at: [0, 0.4, 0], scale: [1, 0.7, 0.8] }] },
   building: { label: 'Building', height: 18, aim: 9, size: [10, 18, 10], parts: [{ shape: 'box', size: [10, 18, 10], at: [0, 9, 0] }] },
   tower: { label: 'Tower', height: 40, aim: 20, size: [8, 40, 8], parts: [{ shape: 'box', size: [8, 40, 8], at: [0, 20, 0] }] },
@@ -116,7 +120,7 @@ export function newProject(name = 'untitled', o = {}) {
     fps: 24,
     duration,
     aspect: '16:9',
-    world: { ground: 'asphalt', size: 400, fog: 0 },
+    world: { ground: 'asphalt', size: 400, fog: 0, roads: [] },
     style: o.style || 'Photoreal, cinematic, natural light.',
     sound: o.sound || '',
     look: 'grey',
@@ -136,6 +140,7 @@ export function normalizeProject(p) {
   const d = newProject(p.name || 'untitled');
   const out = { ...d, ...p };
   out.world = { ...d.world, ...(p.world || {}) };
+  out.world.roads = (out.world.roads || []).filter((r) => Array.isArray(r.points) && r.points.length >= 2).map((r) => ({ width: 8, banks: 0, ...r }));
   out.dof = { ...d.dof, ...(p.dof || {}) };
   out.reference = { ...d.reference, ...(p.reference || {}) };
   out.camera = { keys: (p.camera?.keys || d.camera.keys).map((k) => ({ ...newCameraKey(k.t, k.pos), ...k, id: k.id || uid('ck') })) };

@@ -17,6 +17,7 @@ import { CAMERA_PRESETS, SPEED_PRESETS, applyCameraPreset, applySpeedPreset, fir
 import { describeShot, buildPrompt, checkProject, pacing, exportSheet, estimateCost, presetLabel, notesIn, fmtS } from '../core/describe.js';
 import { buildFromSheet, validateSheet, slug } from '../core/sheet.js';
 import { blenderScript } from '../core/blender.js';
+import { subjectVisibility } from '../core/visibility.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -49,7 +50,7 @@ const world = new World();
 const orbitHost = $('#vOrbit');
 const shotHost = $('#shotFrame');
 const orbitR = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-orbitR.shadowMap.enabled = true;
+orbitR.shadowMap.enabled = true; orbitR.shadowMap.type = THREE.PCFSoftShadowMap;
 orbitR.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
 orbitHost.appendChild(orbitR.domElement);
 const orbitCam = new THREE.PerspectiveCamera(45, 1, 0.05, 2000);
@@ -60,7 +61,7 @@ controls.target.set(0, 1, 0);
 controls.enableDamping = true;
 
 const shotR = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-shotR.shadowMap.enabled = true;
+shotR.shadowMap.enabled = true; shotR.shadowMap.type = THREE.PCFSoftShadowMap;
 shotR.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
 shotHost.appendChild(shotR.domElement);
 const shotCam = new THREE.PerspectiveCamera(30, 16 / 9, 0.05, 2000);
@@ -189,9 +190,11 @@ orbitR.domElement.addEventListener('pointerup', (e) => {
 orbitR.domElement.addEventListener('dblclick', () => { if (selObject()) frameSelection(); });
 
 function frameAll() {
+  // frame the action: subjects' paths and the camera path (scenery far off is left out)
   const p = app.p; const pts = [];
-  for (const o of p.objects) for (const k of o.keys) pts.push(k.pos);
-  for (const k of p.camera.keys) pts.push(keyWorldPos(p, k));
+  const subjects = p.objects.filter((o) => CATALOG[o.type]?.subject || o.keys.length > 1);
+  for (const o of subjects.length ? subjects : p.objects) for (const k of o.keys) pts.push(k.pos);
+  for (let t = 0; t <= p.duration; t += Math.max(0.25, p.duration / 80)) pts.push(evaluate(p, t).camera.pos);
   if (!pts.length) return;
   const b = new THREE.Box3(); pts.forEach((q) => b.expandByPoint(new THREE.Vector3(...q)));
   const c = b.getCenter(new THREE.Vector3()); const s = Math.max(8, b.getSize(new THREE.Vector3()).length());
@@ -242,7 +245,7 @@ function renderShot(renderer, w, h, t, look = app.look, dof = app.p.dof?.enabled
 
 let offscreen = null;
 function offscreenRenderer(w, h) {
-  if (!offscreen) { offscreen = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); offscreen.shadowMap.enabled = true; offscreen.setPixelRatio(1); }
+  if (!offscreen) { offscreen = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); offscreen.shadowMap.enabled = true; offscreen.shadowMap.type = THREE.PCFSoftShadowMap; offscreen.setPixelRatio(1); }
   offscreen.setSize(w, h, false);
   return offscreen;
 }
@@ -405,7 +408,7 @@ function syncTopbar() {
   $('#durIn').value = app.p.duration;
 }
 function renderPalette() {
-  const order = ['person', 'car', 'truck', 'bike', 'box', 'crate', 'cylinder', 'ball', 'wall', 'ramp', 'tree', 'rock', 'building', 'tower', 'lamp', 'barrier', 'chair', 'table', 'water'];
+  const order = ['person', 'car', 'truck', 'bike', 'box', 'crate', 'cylinder', 'ball', 'wall', 'ramp', 'tree', 'rock', 'mountain', 'building', 'tower', 'lamp', 'barrier', 'chair', 'table', 'water'];
   $('#palette').innerHTML = order.filter((t) => CATALOG[t]).map((t) => `<button data-add="${t}">+ ${esc(CATALOG[t].label)}</button>`).join('');
 }
 function renderOutliner() {
@@ -729,21 +732,32 @@ async function saveToHelper(file, data, type) {
   if (!app.helper) return null;
   try { return await api(`/api/export/${encodeURIComponent(app.p.name || 'untitled')}/${encodeURIComponent(file)}`, { method: 'POST', body: data, headers: { 'content-type': type } }); } catch { return null; }
 }
-function contactSheet(look) {
-  const p = app.p; const cols = 4, rows = 3, fw = 480; const fh = Math.round(fw / aspectNumber(p.aspect)); const pad = 10, head = 46, lab = 34;
+// Key-frame sheet: 12 evenly spaced frames, or (stills) one frame at the middle of every shot.
+function contactSheet(look, { stills = false } = {}) {
+  const p = app.p;
+  const items = stills
+    ? p.shots.map((sh, i) => ({ t: (sh.start + sh.end) / 2, i }))
+    : Array.from({ length: 12 }, (_, i) => ({ t: ((i + 0.5) / 12) * p.duration, i }));
+  const n = items.length;
+  const cols = stills ? (n <= 4 ? n : n <= 6 ? 3 : 4) : 4, rows = Math.ceil(n / cols);
+  const fw = stills ? 640 : 480; const fh = Math.round(fw / aspectNumber(p.aspect)); const pad = 10, head = 46, lab = 34;
   const out = document.createElement('canvas'); out.width = cols * fw + (cols + 1) * pad; out.height = head + rows * (fh + lab) + (rows + 1) * pad;
   const g = out.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, out.width, out.height);
   g.fillStyle = '#e10600'; g.beginPath(); g.arc(pad + 8, 24, 6, 0, Math.PI * 2); g.fill();
   g.fillStyle = '#fff'; g.font = '600 18px -apple-system, Helvetica, Arial, sans-serif'; g.fillText(`${p.title || p.name}  ·  ${fmtS(p.duration)} s  ·  ${p.aspect}`, pad + 22, 30);
-  g.fillStyle = '#888'; g.font = '12px -apple-system, Helvetica, Arial, sans-serif'; g.fillText('MIND Previs key frames', out.width - 160, 30);
-  for (let i = 0; i < 12; i++) {
-    const t = ((i + 0.5) / 12) * p.duration; const { canvas, ev } = frameCanvas(t, fw, look);
-    const x = pad + (i % cols) * (fw + pad), y = head + pad + Math.floor(i / cols) * (fh + lab + pad);
+  g.fillStyle = '#888'; g.font = '12px -apple-system, Helvetica, Arial, sans-serif'; g.textAlign = 'right'; g.fillText(stills ? 'MIND Previs · shot camera at the middle of each shot' : 'MIND Previs key frames', out.width - pad, 30); g.textAlign = 'left';
+  items.forEach(({ t, i }, k) => {
+    const { canvas, ev } = frameCanvas(t, fw, look);
+    const x = pad + (k % cols) * (fw + pad), y = head + pad + Math.floor(k / cols) * (fh + lab + pad);
     g.drawImage(canvas, x, y, fw, fh);
     const c = ev.camera; const sh = p.shots[c.shotIndex];
-    g.fillStyle = '#fff'; g.font = '600 12px -apple-system, Helvetica, Arial, sans-serif'; g.fillText(`${String(i + 1).padStart(2, '0')}  ${t.toFixed(2)} s  ·  Shot ${c.shotIndex + 1}${presetLabel(sh) ? ` · ${presetLabel(sh)}` : ''}`, x, y + fh + 15);
-    g.fillStyle = '#999'; g.font = '11px -apple-system, Helvetica, Arial, sans-serif'; g.fillText(`${Math.round(c.lens)} mm · ${c.pos[1].toFixed(1)} m high · pan ${Math.round(c.pan)}° · tilt ${Math.round(c.tilt)}°`, x, y + fh + 29);
-  }
+    const subj = sh.track || sh.follow?.id;
+    const vis = subj ? subjectVisibility(p, t, subj) : null;
+    const title = stills ? `Shot ${c.shotIndex + 1}${sh.name ? `  ${sh.name}` : presetLabel(sh) ? `  ${presetLabel(sh)}` : ''}  ·  ${t.toFixed(2)} s` : `${String(k + 1).padStart(2, '0')}  ${t.toFixed(2)} s  ·  Shot ${c.shotIndex + 1}${presetLabel(sh) ? ` · ${presetLabel(sh)}` : ''}`;
+    g.fillStyle = '#fff'; g.font = '600 12px -apple-system, Helvetica, Arial, sans-serif'; g.fillText(title, x, y + fh + 14);
+    const visTxt = vis ? ` · subject ${(vis.fill * 100).toFixed(vis.fill < 0.1 ? 1 : 0)}% of frame${vis.visible < 0.35 ? ', hidden' : ''}` : '';
+    g.fillStyle = '#999'; g.font = '11px -apple-system, Helvetica, Arial, sans-serif'; g.fillText(`${Math.round(c.lens)} mm · ${c.pos[1].toFixed(1)} m high · pan ${Math.round(c.pan)}° · tilt ${Math.round(c.tilt)}°${visTxt}`, x, y + fh + 29);
+  });
   app.dirty = true;
   return out;
 }
@@ -771,6 +785,7 @@ async function doExport(kind) {
     if (kind === 'project') download(`${name}.previs.json`, JSON.stringify(p, null, 1), 'application/json');
     if (kind === 'blender') { const s = blenderScript(p); const r = await saveToHelper('export_scene.py', s, 'text/x-python'); download(`${name}_blender.py`, s, 'text/x-python'); toast(r ? `Blender script saved to ${r.path}. Run: blender --python it` : 'Blender script downloaded'); }
     if (kind === 'frames') { const c = contactSheet(); const blob = await new Promise((res) => c.toBlob(res, 'image/png')); const r = await saveToHelper('frames.png', blob, 'image/png'); download(`${name}.frames.png`, blob); toast(r ? `Frames sheet saved to ${r.path}` : 'Frames sheet downloaded'); }
+    if (kind === 'stills') { const c = contactSheet(undefined, { stills: true }); const blob = await new Promise((res) => c.toBlob(res, 'image/png')); const r = await saveToHelper('stills.png', blob, 'image/png'); download(`${name}.stills.png`, blob); toast(r ? `Shot stills saved to ${r.path}` : 'Shot stills downloaded'); }
     if (kind === 'mp4') await renderMp4();
   } catch (e) { toast(`Export failed: ${e.message}`); }
 }
@@ -834,7 +849,8 @@ async function bootRender() {
   window.__previs = {
     info: { duration: app.p.duration, fps: app.p.fps, aspect: app.p.aspect, title: app.p.title, name: app.p.name },
     frame(t, width = 1280, q = 0.92) { const { canvas } = frameCanvas(t, width, look); return canvas.toDataURL('image/jpeg', q); },
-    contactSheet() { return contactSheet(look).toDataURL('image/png'); },
+    contactSheet(opts) { return contactSheet(look, opts || {}).toDataURL('image/png'); },
+    stills() { return contactSheet(look, { stills: true }).toDataURL('image/png'); },
     prompt() { return buildPrompt(app.p); },
   };
   window.__previsReady = true;

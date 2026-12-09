@@ -7,7 +7,9 @@ import { normalizeProject, newProject, newObject, clone } from '../src/core/mode
 import { speedIntegral, normSpeed, interpScalar, unwrapDegrees } from '../src/core/curves.js';
 import { sceneAt, outputAt, takes, evaluate, hfovDeg, aimPoint, objectState } from '../src/core/evaluate.js';
 import { CAMERA_PRESETS, SPEED_PRESETS, applyCameraPreset, applySpeedPreset } from '../src/core/presets.js';
-import { buildPrompt, checkProject, pacing, exportSheet, shotLines, estimateCost } from '../src/core/describe.js';
+import { buildPrompt, checkProject, pacing, exportSheet, shotLines, estimateCost, WIDE_PRESETS } from '../src/core/describe.js';
+import { subjectVisibility } from '../src/core/visibility.js';
+import { roadMeshes, smoothPath } from '../src/core/roads.js';
 import { validateSheet, buildFromSheet } from '../src/core/sheet.js';
 import { blenderScript } from '../src/core/blender.js';
 
@@ -113,6 +115,65 @@ t('speed ramps apply', () => {
   applySpeedPreset(p, 0, SPEED_PRESETS[1].id);
   ok(p.shots[0].speed.length >= 2);
 });
+
+t('every template frames its subject at mid-shot (person and car)', () => {
+  // by design these do not show the subject at mid-shot: whip pan looks away until its snap, tilt-up reveal is
+  // still on the ground, POV is the subject's own eyes, and over-the-shoulder with no partner sits on the subject's shoulder
+  const SKIP = new Set(['whip-pan', 'tilt-up-reveal', 'pov', 'over-the-shoulder']);
+  const bad = [];
+  for (const [subj, type, extra] of [['hero', 'person', {}], ['car', 'car', {}]]) {
+    for (const pr of CAMERA_PRESETS) {
+      if (SKIP.has(pr.id)) continue;
+      const p = newProject('t');
+      p.objects.push(newObject(type, { id: subj, ...extra }));
+      applyCameraPreset(p, 0, pr.id, subj);
+      const n = normalizeProject(p);
+      const v = subjectVisibility(n, n.duration / 2, subj);
+      const min = WIDE_PRESETS.has(pr.id) ? 0.004 : 0.03;
+      if (v.inside || v.inFrame < 0.3 || v.fill < min || v.visible < 0.35) bad.push(`${pr.id} on ${type}: fill ${(v.fill * 100).toFixed(1)}% inFrame ${v.inFrame.toFixed(2)} inside ${v.inside}`);
+    }
+  }
+  ok(bad.length === 0, bad.join('; '));
+});
+
+t('Checks warns when the subject is hidden behind a wall', () => {
+  const p = newProject('t');
+  p.objects.push(newObject('person', { id: 'hero' }));
+  applyCameraPreset(p, 0, 'push-in', 'hero');
+  const n0 = normalizeProject(clone(p));
+  ok(!checkProject(n0).some((i) => /hidden/i.test(i.msg)), 'clear shot flagged as hidden');
+  const cam = evaluate(n0, n0.duration / 2).camera.pos;
+  const mid = [cam[0] / 2, 0, cam[2] / 2];
+  const ang = Math.atan2(cam[0], cam[2]) * 180 / Math.PI;
+  p.objects.push(newObject('wall', { id: 'w', name: 'Wall', pos: mid, rot: [0, ang, 0] }));
+  const n = normalizeProject(p);
+  const v = subjectVisibility(n, n.duration / 2, 'hero');
+  ok(v.visible < 0.35 && v.blocker === 'Wall', JSON.stringify(v));
+  ok(checkProject(n).some((i) => i.level === 'warn' && /hidden/i.test(i.msg) && /Wall/.test(i.msg)), 'no hidden warning');
+});
+
+t('roads: smooth path and swept meshes with snowbanks', () => {
+  const pts = smoothPath([[0, 0, 0], [20, 0, 5], [40, 0, 0]], 2);
+  ok(pts.length > 15, `only ${pts.length} points`);
+  const p = normalizeProject(JSON.parse(fs.readFileSync(path.join(ROOT, 'examples', 'snowy-pass', 'project.json'), 'utf8')));
+  ok(p.world.roads.length === 1, 'road count');
+  const meshes = roadMeshes(p);
+  ok(meshes.length >= 3, `meshes ${meshes.length}`);
+  for (const m of meshes) ok(m.verts.length > 30 && m.faces.length > 10 && m.verts.flat().every(Number.isFinite), m.name);
+});
+
+for (const ex of examples) {
+  t(`${ex}: every shot subject is clearly framed at mid-shot (no visibility warnings)`, () => {
+    const p = normalizeProject(JSON.parse(fs.readFileSync(path.join(ROOT, 'examples', ex, 'project.json'), 'utf8')));
+    const w = checkProject(p).filter((i) => i.level === 'warn' && /(hidden|of the frame|out of frame|inside)/i.test(i.msg));
+    ok(w.length === 0, w.map((i) => i.msg).join('; '));
+    for (const sh of p.shots) {
+      const id = sh.track || sh.follow?.id; if (!id) continue;
+      const v = subjectVisibility(p, (sh.start + sh.end) / 2, id);
+      ok(!v.inside && v.visible >= 0.35, `${sh.name}: ${JSON.stringify(v)}`);
+    }
+  });
+}
 
 t('cost estimate is positive and grows with length', () => {
   const a = estimateCost({ seconds: 5 }), b = estimateCost({ seconds: 10 });

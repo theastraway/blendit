@@ -26,15 +26,15 @@ export async function openRenderPage({ project, look = 'grey' }) {
   return { page, close, port };
 }
 
-export async function renderProject({ projectFile, project, out, frames = false, width = 1280, look = 'grey', onProgress } = {}) {
+export async function renderProject({ projectFile, project, out, frames = false, stills = false, width = 1280, look = 'grey', onProgress } = {}) {
   const p = normalizeProject(project || JSON.parse(fs.readFileSync(projectFile, 'utf8')));
   const { page, close } = await openRenderPage({ project: p, look });
   try {
-    if (frames) {
-      const url = await page.evaluate(() => window.__previs.contactSheet());
+    if (frames || stills) {
+      const url = await page.evaluate((st) => (st ? window.__previs.stills() : window.__previs.contactSheet()), stills);
       fs.mkdirSync(path.dirname(out), { recursive: true });
       fs.writeFileSync(out, Buffer.from(url.split(',')[1], 'base64'));
-      return { out, frames: 12 };
+      return { out, frames: stills ? p.shots.length : 12 };
     }
     const ff = findFfmpeg(); if (!ff) throw new Error('ffmpeg not found (brew install ffmpeg or set FFMPEG_PATH).');
     const info = await page.evaluate(() => window.__previs.info);

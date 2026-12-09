@@ -3,6 +3,10 @@ import { CATALOG, GROUNDS, objectById } from './model.js';
 import { evaluateCamera, objectState, sceneAt, takes, aimPoint, cameraForward, vfovDeg, aspectNumber } from './evaluate.js';
 import { PRESETS_BY_ID, SPEED_BY_ID } from './presets.js';
 import { normSpeed, speedIntegral } from './curves.js';
+import { subjectVisibility } from './visibility.js';
+
+// Presets that are meant to show the subject small against a big world.
+export const WIDE_PRESETS = new Set(['establishing', 'pull-back-reveal', 'drone-flyover', 'gods-eye-to-hero', 'tilt-up-reveal', 'crash-zoom']);
 
 const r1 = (x) => Math.round(x * 10) / 10;
 const rx = (x) => (x < 0.1 ? Math.round(x * 100) / 100 : r1(x));
@@ -247,6 +251,17 @@ export function checkProject(p) {
         add('warn', where, `Camera is inside the ${o.name} at mid-shot.`, 'Move the camera key out of the object.');
         break;
       }
+    }
+    // is the tracked / followed subject actually visible and big enough?
+    const subj = subjectOf(p, sh);
+    if (subj) {
+      const v = subjectVisibility(p, (sh.start + sh.end) / 2, subj.id);
+      const wide = WIDE_PRESETS.has(sh.preset);
+      if (v.inside) add('warn', where, `Camera is inside ${subj.name} at mid-shot; the frame shows the inside of the grey box.`, 'Move the camera out, or widen the template distance.');
+      else if (v.inFrame === 0) add('warn', where, `${subj.name} is out of frame at mid-shot.`, 'Turn on Track for this shot, or re-aim the key.');
+      else if (v.visible < 0.35) add('warn', where, `${subj.name} is hidden at mid-shot (${Math.round(v.visible * 100)}% visible${v.blocker ? `, blocked by the ${v.blocker}` : ''}).`, v.blocker ? `Move the ${v.blocker} or the camera so the line of sight is clear.` : 'Move the camera so the line of sight is clear.');
+      if (!v.inside && v.inFrame > 0 && v.fill < 0.03 && !(wide && v.fill >= 0.004)) add('warn', where, `${subj.name} fills only ${(v.fill * 100).toFixed(1)}% of the frame at mid-shot (${Math.round(v.distance)} m away).`, 'Move the camera closer or use a longer lens; aim for 3% or more.');
+      else if (!v.inside && v.inFrame > 0 && v.fill < 0.03 && wide) add('info', where, `${subj.name} is small in frame (${(v.fill * 100).toFixed(1)}%), as a ${PRESETS_BY_ID[sh.preset]?.label || 'wide'} shot intends.`, 'Fine for a reveal; make sure the model knows where to look.');
     }
     // 180 degree rule across hard cuts for two-person scenes
     if (persons.length >= 2) {

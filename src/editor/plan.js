@@ -2,6 +2,7 @@
 import { CATALOG } from '../core/model.js';
 import { evaluate, keyWorldPos, takes, objectState, hfovDeg, worldToOffset, followBase, sceneAt } from '../core/evaluate.js';
 import { shotAt } from '../core/model.js';
+import { smoothPath } from '../core/roads.js';
 
 const RED = '#e10600';
 
@@ -20,7 +21,8 @@ export class PlanView {
   }
   fit(p) {
     const xs = [], zs = [];
-    for (const o of p.objects) for (const k of o.keys) { xs.push(k.pos[0]); zs.push(k.pos[2]); }
+    const subjects = p.objects.filter((o) => CATALOG[o.type]?.subject || o.keys.length > 1);
+    for (const o of subjects.length ? subjects : p.objects) for (const k of o.keys) { xs.push(k.pos[0]); zs.push(k.pos[2]); }
     for (const k of p.camera.keys) { const w = keyWorldPos(p, k); xs.push(w[0]); zs.push(w[2]); }
     if (!xs.length) { this.center = [0, 0]; this.scale = 12; return; }
     const minx = Math.min(...xs), maxx = Math.max(...xs), minz = Math.min(...zs), maxz = Math.max(...zs);
@@ -64,6 +66,16 @@ export class PlanView {
     for (let x = Math.floor(x0 / step) * step; x <= x1; x += step) { const [sx] = this.toScreen(x, 0); ctx.strokeStyle = x === 0 ? '#3a3a3a' : '#1c1c1c'; ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, h); ctx.stroke(); }
     for (let z = Math.floor(z0 / step) * step; z <= z1; z += step) { const [, sy] = this.toScreen(0, z); ctx.strokeStyle = z === 0 ? '#3a3a3a' : '#1c1c1c'; ctx.beginPath(); ctx.moveTo(0, sy); ctx.lineTo(w, sy); ctx.stroke(); }
     ctx.fillStyle = '#555'; ctx.font = '10px ui-monospace, Menlo, monospace'; ctx.fillText(`grid ${step} m`, 8, h - 8);
+    // roads
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const r of p.world.roads || []) {
+      const pts = smoothPath(r.points, 3).map(([x, z]) => this.toScreen(x, z));
+      ctx.strokeStyle = '#262626'; ctx.lineWidth = Math.max(2, (r.width + 2 * 4 * (r.banks ? 1 : 0)) * this.scale);
+      if (r.banks) { ctx.beginPath(); pts.forEach(([a, b], i) => (i ? ctx.lineTo(a, b) : ctx.moveTo(a, b))); ctx.stroke(); }
+      ctx.strokeStyle = '#3d3d3d'; ctx.lineWidth = Math.max(2, r.width * this.scale);
+      ctx.beginPath(); pts.forEach(([a, b], i) => (i ? ctx.lineTo(a, b) : ctx.moveTo(a, b))); ctx.stroke();
+    }
+    ctx.lineWidth = 1; ctx.lineCap = 'butt';
     const ev = evaluate(p, this.app.t);
     const pc = this.paths(p);
     // subject paths

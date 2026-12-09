@@ -10,11 +10,15 @@ const orbitOff = (deg, r, h) => [Math.sin(R(deg)) * r, h, Math.cos(R(deg)) * r];
 
 function subjectInfo(p, id, t) {
   const obj = id ? objectById(p, id) : null;
-  if (!obj) return { obj: null, pos: [0, 0, 0], heading: 0, aim: [0, 1.5, 0], aimH: 1.5, width: 0.5, height: 1.8 };
+  if (!obj) return { obj: null, pos: [0, 0, 0], heading: 0, aim: [0, 1.5, 0], aimH: 1.5, width: 0.5, length: 0.3, height: 1.8, reach: 1 };
   const st = objectState(obj, sceneAt(p, t));
   const cat = CATALOG[obj.type] || CATALOG.box;
   const aim = aimPoint(obj, st);
-  return { obj, pos: st.pos, heading: st.rotY, aim, aimH: aim[1] - st.pos[1], width: cat.size[0] * (obj.scale?.[0] || 1), height: cat.height * (obj.scale?.[1] || 1), st };
+  const sc = obj.scale || [1, 1, 1];
+  const dims = cat.size.map((v, k) => v * (sc[k] || 1));
+  // templates are framed for a 1.8 m person; bigger subjects (cars, trucks) push the camera out by `reach`
+  const reach = obj.type === 'person' ? 1 : Math.max(1, Math.hypot(...dims) / 2);
+  return { obj, pos: st.pos, heading: st.rotY, aim, aimH: aim[1] - st.pos[1], width: dims[0], length: dims[2], height: cat.height * (sc[1] || 1), reach, st };
 }
 
 // eye-line height for a person, following the pose (matches the mannequin head centre: 1.72 m standing, 1.27 m seated)
@@ -55,13 +59,13 @@ export const CAMERA_PRESETS = [
   { id: 'threading-the-needle', group: 'move', label: 'Threading the needle', hint: 'Fast low flight through the tightest gap near the subject.',
     build: (c) => threadNeedle(c) },
   { id: 'dive', group: 'move', label: 'Dive', hint: 'FPV dive from high above, pulling out just behind the subject.',
-    build: () => ({ frame: 'subject', track: true, keys: [K(0, [0, 35, -12], { lens: 16 }), K(0.55, [0, 9, -6], { lens: 18 }), K(1, [0, 1.6, -4.5], { lens: 24, ease: 'ease' })] }) },
+    build: () => ({ frame: 'subject', track: true, grow: 0.6, keys: [K(0, [0, 30, -10], { lens: 18 }), K(0.55, [0, 3.2, -3.2], { lens: 32 }), K(1, [0, 1.6, -4.2], { lens: 30, ease: 'ease' })] }) },
   { id: 'whip-pan', group: 'move', label: 'Whip pan', hint: 'Locked camera holds off-subject, then snaps onto it in a quarter second.',
     build: () => ({ frame: 'subject', track: false, keys: [K(0, [4, 1.6, 6], { aimAway: 110, ease: 'hold' }), K(0.42, [4, 1.6, 6], { aimAway: 110, ease: 'ease' }), K(0.42, [4, 1.6, 6], { dt: 0.26, aimSubject: true, ease: 'ease' }), K(1, [4, 1.6, 6], { aimSubject: true, ease: 'ease' })] }) },
   { id: 'gods-eye-to-hero', group: 'move', label: "God's eye to hero", hint: 'Straight down from 30 m, swooping to a low hero angle.',
     build: () => ({ frame: 'subject', track: true, keys: [K(0, [0.05, 30, 0.05], { lens: 24 }), K(0.6, [3, 8, 6], { lens: 28 }), K(1, [1.5, 0.5, 3.5], { lens: 24, ease: 'ease' })] }) },
   { id: 'wheel-level-chase', group: 'move', label: 'Wheel-level chase', hint: 'Rides beside the subject a hand above the ground, creeping forward.',
-    build: (c) => ({ frame: 'follow', track: true, aim: 0.7, keys: [K(0, [c.s.width / 2 + 0.7, 0.6, -1.8], { lens: 30, ease: 'smooth' }), K(1, [c.s.width / 2 + 0.7, 0.6, 1.0], { lens: 30, ease: 'smooth' })] }) },
+    build: (c) => { const L = Math.max(1.8, c.s.length); const x = c.s.width / 2 + 2.2 + 0.22 * L; return { frame: 'follow', track: true, sized: true, aim: 0.7, keys: [K(0, [x, 0.55, -0.55 * L], { lens: 24, ease: 'smooth' }), K(1, [x, 0.55, 0.15 * L], { lens: 24, ease: 'smooth' })] }; } },
   { id: 'hero-arc', group: 'move', label: 'Hero arc', hint: 'Slow 120 degree arc at chest height, slightly low.',
     build: () => ({ frame: 'subject', track: true, keys: [-60, -20, 20, 60].map((a, i) => K(i / 3, orbitOff(a, 3.6, 0.9), { lens: 40, ease: i === 0 || i === 3 ? 'ease' : 'smooth' })) }) },
   { id: 'follow-and-reveal', group: 'move', label: 'Follow and reveal', hint: 'Follows behind, then cranes up and back to show the world.',
@@ -69,22 +73,22 @@ export const CAMERA_PRESETS = [
   { id: 'barrel-roll', group: 'move', label: 'Barrel roll', hint: 'Fly-by past the subject while rolling a full turn.',
     build: () => ({ frame: 'subject', track: true, keys: [K(0, [-1.5, 2.2, -10], { lens: 18, roll: 0 }), K(1, [1.5, 2.2, 6], { lens: 18, roll: 360, ease: 'ease' })] }) },
   { id: 'crash-zoom', group: 'move', label: 'Crash zoom', hint: 'Locked wide, then slams to a long lens on the subject.',
-    build: () => ({ frame: 'subject', track: true, keys: [K(0, [2, 1.6, 14], { lens: 28, ease: 'hold' }), K(0.6, [2, 1.6, 14], { lens: 28, ease: 'ease' }), K(0.6, [2, 1.6, 14], { dt: 0.35, lens: 135, ease: 'ease' }), K(1, [2, 1.6, 14], { lens: 135 })] }) },
+    build: () => ({ frame: 'subject', track: true, grow: 0.5, keys: [K(0, [2, 1.6, 14], { lens: 28, ease: 'hold' }), K(0.6, [2, 1.6, 14], { lens: 28, ease: 'ease' }), K(0.6, [2, 1.6, 14], { dt: 0.35, lens: 135, ease: 'ease' }), K(1, [2, 1.6, 14], { lens: 135 })] }) },
   { id: 'breaking-the-surface', group: 'move', label: 'Breaking the surface', hint: 'Rises from below the water or ground line up into the scene.',
-    build: () => ({ frame: 'subject', track: true, keys: [K(0, [0, -0.8, 5], { lens: 24 }), K(0.45, [0, -0.05, 4.5], { lens: 24 }), K(1, [0, 1.4, 3.6], { lens: 24, ease: 'ease' })] }) },
+    build: () => ({ frame: 'subject', track: true, grow: 0.8, keys: [K(0, [0, -0.8, 5], { lens: 24 }), K(0.45, [0, -0.05, 4.5], { lens: 24 }), K(1, [0, 1.4, 3.6], { lens: 24, ease: 'ease' })] }) },
   { id: 'push-in', group: 'move', label: 'Slow push-in', hint: 'Dolly straight in toward the subject.',
     build: () => ({ frame: 'subject', track: true, keys: [K(0, [0.3, 'aim', 6], { lens: 35 }), K(1, [0.2, 'aim', 2.2], { lens: 40, ease: 'ease' })] }) },
   { id: 'orbit-360', group: 'move', label: 'Full orbit', hint: 'One full circle around the subject.',
     build: () => ({ frame: 'subject', track: true, keys: Array.from({ length: 9 }, (_, i) => K(i / 8, orbitOff(-90 + i * 45, 5, 1.8), { lens: 32, ease: i === 0 || i === 8 ? 'ease' : 'smooth' })) }) },
   { id: 'crane-up', group: 'move', label: 'Crane up', hint: 'Rises from low to high while holding the subject.',
-    build: () => ({ frame: 'subject', track: true, keys: [K(0, [2, 0.8, 5], { lens: 28 }), K(1, [2, 7, 7], { lens: 28, ease: 'ease' })] }) },
-  { id: 'drone-flyover', group: 'move', label: 'Drone flyover', hint: 'High pass straight over the subject, nose down.',
-    build: () => ({ frame: 'subject', track: false, keys: [K(0, [0, 22, -30], { lens: 20, tilt: -32, travel: true }), K(1, [0, 22, 30], { lens: 20, tilt: -32, travel: true, ease: 'smooth' })] }) },
+    build: () => ({ frame: 'subject', track: true, keys: [K(0, [2, 0.8, 5], { lens: 35 }), K(1, [2, 7, 7], { lens: 35, ease: 'ease' })] }) },
+  { id: 'drone-flyover', group: 'move', label: 'Drone flyover', hint: 'High pass over the subject, nose down, keeping it in frame as it slides under.',
+    build: () => ({ frame: 'subject', track: true, grow: 0.5, keys: [K(0, [4, 16, -24], { lens: 45 }), K(0.5, [4, 14, 0], { lens: 45 }), K(1, [4, 16, 24], { lens: 45, ease: 'smooth' })] }) },
   // ---------------- angles ----------------
   { id: 'establishing', group: 'angle', label: 'Establishing', hint: 'High wide view of the place, slow creep (stays under the ceiling indoors).',
     build: (c) => (c.p.world?.ground === 'floor'
       ? { frame: 'subject', track: true, aim: 0.9, keys: [K(0, [-3.2, 2.5, 5.2], { lens: 24 }), K(1, [-2.9, 2.4, 4.8], { lens: 24, ease: 'ease' })] }
-      : { frame: 'subject', track: true, aim: 0.5, keys: [K(0, [-20, 14, 30], { lens: 24 }), K(1, [-17, 12, 26], { lens: 24, ease: 'ease' })] }) },
+      : { frame: 'subject', track: true, aim: 0.5, grow: 0.3, keys: [...(() => { const k = c.s.reach > 1 ? 1 : 0.55, L = c.s.reach > 1 ? 32 : 35; return [K(0, [-20 * k, 14 * k, 30 * k], { lens: L }), K(1, [-17 * k, 12 * k, 26 * k], { lens: L, ease: 'ease' })]; })()] }) },
   { id: 'over-the-shoulder', group: 'angle', label: 'Over the shoulder', hint: 'Behind the other person’s shoulder, on the subject.',
     build: (c) => overShoulder(c) },
   { id: 'pov', group: 'angle', label: 'POV', hint: 'Through the subject’s eyes, riding with them.',
@@ -121,21 +125,28 @@ export const PRESETS_BY_ID = Object.fromEntries(CAMERA_PRESETS.map((x) => [x.id,
 export const SPEED_BY_ID = Object.fromEntries(SPEED_PRESETS.map((x) => [x.id, x]));
 
 function threadNeedle(c) {
-  const { p, s, t0 } = c;
-  const sc = sceneAt(p, t0);
+  const { p, t0, t1 } = c;
+  // place the gap where the subject is mid-shot, so a moving subject is near the gap when the camera passes it
+  const s = c.s.obj ? subjectInfo(p, c.s.obj.id, (t0 + t1) / 2) : c.s;
+  const sc = sceneAt(p, (t0 + t1) / 2);
   // two nearest static non-subject objects make the gap
   const obs = p.objects.filter((o) => o.id !== s.obj?.id && !['water'].includes(o.type)).map((o) => ({ o, st: objectState(o, sc) }))
     .map((x) => ({ ...x, d: Math.hypot(x.st.pos[0] - s.pos[0], x.st.pos[2] - s.pos[2]) })).sort((a, b) => a.d - b.d).slice(0, 2);
   let gap;
   if (obs.length === 2) gap = [(obs[0].st.pos[0] + obs[1].st.pos[0]) / 2, 1.3, (obs[0].st.pos[2] + obs[1].st.pos[2]) / 2];
-  else gap = offsetToWorld(s.pos, s.heading, [0, 1.3, -6], 'heading');
+  else gap = offsetToWorld(s.pos, s.heading, [0, 1.3, -4.5], 'heading');
   let dx = s.pos[0] - gap[0], dz = s.pos[2] - gap[2];
   let L = Math.hypot(dx, dz);
   if (L < 0.5) { const f = headingFrame(s.heading).f; dx = f[0]; dz = f[2]; L = 1; }
   dx /= L; dz /= L;
-  const start = [gap[0] - dx * 16, 1.6, gap[2] - dz * 16];
-  const end = [s.pos[0] - dx * 3, 1.4, s.pos[2] - dz * 3];
-  return { frame: 'world', track: false, keys: [K(0, start, { lens: 18, lookAt: gap }), K(0.45, gap, { lens: 18, lookAt: s.aim }), K(1, end, { lens: 18, lookAt: s.aim, ease: 'ease' })] };
+  const start = [gap[0] - dx * 11, 1.6, gap[2] - dz * 11];
+  // finish close behind where the subject is at the end of the shot, so a moving subject stays big in frame
+  const e = subjectInfo(p, s.obj?.id, c.t1);
+  let ex = e.pos[0] - gap[0], ez = e.pos[2] - gap[2];
+  const EL = Math.hypot(ex, ez) || 1; ex /= EL; ez /= EL;
+  const back = 3.2 * e.reach;
+  const end = [e.pos[0] - ex * back, 1.5, e.pos[2] - ez * back];
+  return { frame: 'world', track: !!s.obj, keys: [K(0, start, { lens: 18, lookAt: gap }), K(0.45, gap, { lens: 24, lookAt: s.aim }), K(1, end, { lens: 28, lookAt: e.aim, ease: 'ease' })] };
 }
 
 function overShoulder(c) {
@@ -214,7 +225,8 @@ export function applyCameraPreset(p, si, presetId, subjectId) {
     if (t <= lastT) t = Math.min(end, lastT + 0.02);
     lastT = t;
     const at = subjectInfo(p, s.obj?.id, t);
-    const off = k.pos.map((v, i) => (v === 'aim' ? s.aimH : v));
+    const grow = plan.sized || frame === 'world' || frame === 'mount' ? 1 : Math.pow(s.reach, plan.grow ?? 1);
+    const off = k.pos.map((v, i) => (v === 'aim' ? s.aimH : i === 1 ? v : v * grow));
     let pos;
     if (frame === 'world') pos = off;
     else if (frame === 'static') pos = offsetToWorld(s.pos, s.heading, off, 'heading');

@@ -1,7 +1,8 @@
 // The three.js world: grey-box objects (with an articulated mannequin), ground, helpers and looks.
 import * as THREE from 'three';
 import { CATALOG, GROUNDS } from '../core/model.js';
-import { evaluate, keyWorldPos, takes, sceneAt, outputAt, objectState } from '../core/evaluate.js';
+import { evaluate, keyWorldPos, takes, sceneAt, outputAt, objectState, cameraForward } from '../core/evaluate.js';
+import { roadMeshes } from '../core/roads.js';
 
 export const LAYER_CONTENT = 0;
 export const LAYER_HELPERS = 1;
@@ -30,11 +31,61 @@ function addEdges(mesh) {
   mesh.add(line);
 }
 
+// side outline [[z, y], ...] extruded across the width (x), centred on x = 0
+export function profileGeometry(pts, width) {
+  const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(z, y))), { depth: width, bevelEnabled: false });
+  g.translate(0, 0, -width / 2);
+  g.rotateY(-Math.PI / 2);
+  return g;
+}
+function toneMats(mats, tone) {
+  const m = makeMats(mats.grey.color.getHex());
+  m.grey.color.multiplyScalar(tone);
+  m.sketch.color.set(0xd2d2d2);
+  return m;
+}
+
+// soft dark disc under each object so it sits on the ground (grey look only)
+let blobTex = null;
+function blobTexture() {
+  if (blobTex) return blobTex;
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(0,0,0,0.62)'); gr.addColorStop(0.45, 'rgba(0,0,0,0.38)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  blobTex = new THREE.CanvasTexture(c);
+  return blobTex;
+}
+function contactShadow(w, d) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false, color: 0xffffff }));
+  m.rotation.x = -Math.PI / 2;
+  m.scale.set(Math.max(0.8, w * 1.35), Math.max(0.8, d * 1.35), 1);
+  m.renderOrder = 1;
+  m.userData.greyOnly = true;
+  m.userData.blob = 0.9;
+  return m;
+}
+
+function sweepGeometry(mesh) {
+  const pos = [];
+  for (const v of mesh.verts) pos.push(...v);
+  const idx = [];
+  for (const [a, b, c, d] of mesh.faces) idx.push(a, b, c, a, c, d);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
 function partMesh(pt, mats) {
   let g;
+  if (pt.tone) mats = toneMats(mats, pt.tone);
   if (pt.shape === 'box') g = new THREE.BoxGeometry(pt.size[0], pt.size[1], pt.size[2]);
   else if (pt.shape === 'cyl') g = new THREE.CylinderGeometry(pt.size[0], pt.size[0], pt.size[1], 20);
-  else if (pt.shape === 'cone') g = new THREE.ConeGeometry(pt.size[0], pt.size[1], 20);
+  else if (pt.shape === 'cone') g = new THREE.ConeGeometry(pt.size[0], pt.size[1], pt.seg || 20);
+  else if (pt.shape === 'profile') g = profileGeometry(pt.pts, pt.width);
   else g = new THREE.SphereGeometry(pt.size[0], 20, 14);
   const m = new THREE.Mesh(g, mats.grey);
   m.userData.mats = mats;
@@ -143,29 +194,51 @@ export class World {
     this.pathsVersion = -1;
     this.look = 'grey';
 
-    const hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1.4);
-    const sun = new THREE.DirectionalLight(0xffffff, 2.2);
-    sun.position.set(30, 60, 25);
+    const hemi = new THREE.HemisphereLight(0xe4e9ef, 0x5f5f5f, 1.25);
+    const sun = new THREE.DirectionalLight(0xfff6ea, 2.5);
+    this.sunOffset = new THREE.Vector3(38, 70, 28);
+    sun.position.copy(this.sunOffset);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 1, far: 200 });
+    sun.shadow.bias = -0.0004;
+    sun.shadow.normalBias = 0.03;
+    Object.assign(sun.shadow.camera, { left: -42, right: 42, top: 42, bottom: -42, near: 1, far: 260 });
     this.sun = sun;
     this.content.add(hemi, sun, sun.target);
 
+    // sky dome: soft gradient from a pale horizon to a cooler zenith, follows the camera
+    this.horizon = new THREE.Color(0xdcdfe2);
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(1500, 32, 16), new THREE.ShaderMaterial({
+      uniforms: { top: { value: new THREE.Color(0xa9b2bb) }, horizon: { value: this.horizon }, bottom: { value: this.horizon } },
+      vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform vec3 top; uniform vec3 horizon; uniform vec3 bottom; varying vec3 vDir; void main(){ float h = vDir.y; vec3 c = h > 0.0 ? mix(horizon, top, pow(min(1.0, h * 1.6), 0.7)) : bottom; gl_FragColor = vec4(c, 1.0); }',
+      side: THREE.BackSide, depthWrite: false, fog: false,
+    }));
+    this.sky.renderOrder = -10;
+    this.sky.frustumCulled = false;
+    this.sky.userData.greyOnly = true;
+    this.sky.onBeforeRender = (r, sc, cam) => { this.sky.position.copy(cam.position); this.sky.updateMatrixWorld(); };
+    this.content.add(this.sky);
+    this.fog = new THREE.Fog(this.horizon.getHex(), 90, 640);
+
     this.groundMats = makeMats(0x8d8d8d);
-    this.ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), this.groundMats.grey);
+    this.ground = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), this.groundMats.grey);
     this.ground.rotation.x = -Math.PI / 2;
     this.ground.receiveShadow = true;
     this.ground.userData.mats = this.groundMats;
     this.ground.userData.ground = true;
     this.content.add(this.ground);
+    this.roads = new THREE.Group();
+    this.content.add(this.roads);
+    this.roadSig = '';
+    // grids are editor helpers: the orbit view shows them, the shot camera never does
     this.grid = new THREE.GridHelper(400, 200, 0x666666, 0x777777);
-    this.grid.material.transparent = true; this.grid.material.opacity = 0.35;
+    this.grid.material.transparent = true; this.grid.material.opacity = 0.28;
     this.grid.position.y = 0.005;
-    this.content.add(this.grid);
+    this.helpers.add(this.grid);
     this.sketchGrid = new THREE.GridHelper(400, 100, 0xbbbbbb, 0xdddddd);
     this.sketchGrid.position.y = 0.01; this.sketchGrid.visible = false;
-    this.content.add(this.sketchGrid);
+    this.helpers.add(this.sketchGrid);
 
     // camera rig marker (helpers)
     this.camMarker = this.makeCameraMarker();
@@ -201,15 +274,35 @@ export class World {
     this.scene.overrideMaterial = null;
     this.content.traverse((o) => {
       if (o.userData.sketchOnly) o.visible = sk;
+      if (o.userData.greyOnly) o.visible = look === 'grey';
       if (o.isMesh && o.userData.mats) o.material = sk ? o.userData.mats.sketch : o.userData.mats.grey;
     });
+    this.scene.fog = look === 'grey' ? this.fog : null;
     this.grid.visible = look === 'grey';
     this.sketchGrid.visible = sk;
   }
 
-  bg() { return this.look === 'sketch' ? 0xffffff : this.look === 'depth' ? 0x000000 : 0xd6d6d6; }
+  bg() { return this.look === 'sketch' ? 0xffffff : this.look === 'depth' ? 0x000000 : this.horizon.getHex(); }
+
+  syncRoads(p) {
+    const sig = JSON.stringify(p.world.roads || []) + p.world.ground;
+    if (sig === this.roadSig) return;
+    this.roadSig = sig;
+    for (const c of [...this.roads.children]) { this.roads.remove(c); c.geometry.dispose(); }
+    for (const rm of roadMeshes(p)) {
+      const mats = makeMats(new THREE.Color(rm.color).getHex());
+      mats.grey.side = THREE.DoubleSide; mats.sketch.side = THREE.DoubleSide;
+      const m = new THREE.Mesh(sweepGeometry(rm), mats.grey);
+      m.userData.mats = mats;
+      m.receiveShadow = true; m.castShadow = /bank/.test(rm.name);
+      m.name = rm.name;
+      this.roads.add(m);
+    }
+    this.setLook(this.look);
+  }
 
   syncObjects(p) {
+    this.syncRoads(p);
     const sig = p.objects.map((o) => `${o.id}:${o.type}:${o.scale.join(',')}`).join('|') + '|' + p.world.ground;
     if (sig === this.sig) return;
     this.sig = sig;
@@ -228,6 +321,13 @@ export class World {
       const outer = new THREE.Group();
       outer.add(g);
       g.scale.set(...o.scale);
+      const cat = CATALOG[o.type] || CATALOG.box;
+      if (!['water', 'mountain'].includes(o.type)) {
+        const blob = contactShadow(cat.size[0] * o.scale[0], cat.size[2] * o.scale[2]);
+        blob.position.y = 0.02;
+        outer.add(blob);
+        outer.userData.blob = blob;
+      }
       outer.userData.objId = o.id;
       outer.userData.inner = g;
       outer.traverse((m) => { m.userData.objId = o.id; });
@@ -250,8 +350,24 @@ export class World {
       const inner = g.userData.inner;
       if (o.type === 'person') poseMannequin(inner, st.pose, st.dist, st.speed);
       else inner.traverse((c) => { if (c.userData.wheel) c.rotation.x = st.dist / c.userData.wheel; });
+      const blob = g.userData.blob;
+      if (blob) {
+        // stay on the ground when the object jumps or flies, fading with height
+        const lift = st.pos[1];
+        blob.position.y = -lift + 0.02;
+        blob.material.opacity = Math.max(0, 1 - Math.max(0, lift) / 5);
+        blob.visible = this.look === 'grey' && blob.material.opacity > 0.02;
+      }
     }
     const c = ev.camera;
+    // keep the sharp shadow area centred on what the shot camera is looking at
+    let focus;
+    if (c.tracked) focus = new THREE.Vector3(...c.tracked.target);
+    else { const f = cameraForward(c); focus = new THREE.Vector3(c.pos[0] + f[0] * 14, 0, c.pos[2] + f[2] * 14); }
+    focus.y = 0;
+    this.sun.target.position.copy(focus);
+    this.sun.position.copy(focus).add(this.sunOffset);
+    this.sun.target.updateMatrixWorld();
     this.camMarker.position.set(...c.pos);
     this.camMarker.quaternion.set(...c.quat);
     return ev;

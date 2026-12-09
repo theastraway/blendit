@@ -9,7 +9,7 @@
 //   node tools/previs.mjs apply   <project.json> --shot 2 --preset dive [--subject id] [--speed hang-time]
 //   node tools/previs.mjs note    <project.json> --from 4 --to 9 [--what "..."] [--fix "..."]
 //   node tools/previs.mjs blender <project.json> [--blend out.blend]          Blender .py (and .blend if Blender is found)
-//   node tools/previs.mjs render  <project.json> [--out f.mp4] [--frames] [--width 1280]   MP4 or key-frame sheet (needs Chrome)
+//   node tools/previs.mjs render  <project.json> [--out f.mp4] [--frames|--stills] [--width 1280]   MP4, key-frame sheet, or one still per shot (needs Chrome)
 //   node tools/previs.mjs cost    <seconds> [--res 480P|720P|1080P] [--prime] [--ref seconds]
 //   node tools/previs.mjs presets                                             list camera templates and speed ramps
 import fs from 'node:fs';
@@ -121,10 +121,10 @@ switch (cmd) {
   case 'render': {
     const { renderProject } = await import('../server/render.mjs');
     const file = path.resolve(pos[0]);
-    const frames = !!flag('frames');
-    const out = path.resolve(flag('out') || path.join(path.dirname(file), frames ? 'frames.png' : 'blockout.mp4'));
+    const frames = !!flag('frames'), stills = !!flag('stills');
+    const out = path.resolve(flag('out') || path.join(path.dirname(file), stills ? 'stills.png' : frames ? 'frames.png' : 'blockout.mp4'));
     const t0 = Date.now();
-    const res = await renderProject({ projectFile: file, out, frames, width: Number(flag('width', 1280)), look: flag('look') || 'grey', onProgress: (i, n) => process.stdout.write(`\r  frame ${i}/${n}`) });
+    const res = await renderProject({ projectFile: file, out, frames, stills, width: Number(flag('width', 1280)), look: flag('look') || 'grey', onProgress: (i, n) => process.stdout.write(`\r  frame ${i}/${n}`) });
     console.log(`\nWrote ${res.out} (${res.frames} frames, ${((Date.now() - t0) / 1000).toFixed(1)} s)`);
     process.exit(0);
   }

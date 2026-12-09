@@ -9,7 +9,8 @@
  "world": {
   "ground": "floor",
   "size": 400,
-  "fog": 0
+  "fog": 0,
+  "roads": []
  },
  "style": "Photoreal, warm late-afternoon light through cafe windows, shallow depth of field, 50mm film look.",
  "sound": "Quiet cafe room tone, cups on saucers, a coffee machine hissing in the background, no music, continuing to the very last frame",
@@ -68,7 +69,7 @@
    "desc": "a man in his fifties in a grey suit"
   },
   {
-   "id": "table_7msnr8hyl3",
+   "id": "table_8c0zc2fc83",
    "type": "table",
    "name": "Table",
    "scale": [
@@ -91,7 +92,7 @@
    ]
   },
   {
-   "id": "chair_7msnrxe264",
+   "id": "chair_8c0zcmjxb4",
    "type": "chair",
    "name": "Chair",
    "scale": [
@@ -114,7 +115,7 @@
    ]
   },
   {
-   "id": "chair_7msnrsmqv5",
+   "id": "chair_8c0zcdubt5",
    "type": "chair",
    "name": "Chair",
    "scale": [
@@ -137,30 +138,7 @@
    ]
   },
   {
-   "id": "wall_7msnre8iw6",
-   "type": "wall",
-   "name": "Window wall",
-   "scale": [
-    2,
-    1,
-    1
-   ],
-   "autoHeading": false,
-   "keys": [
-    {
-     "s": 0,
-     "pos": [
-      0,
-      0,
-      -4
-     ],
-     "rotY": 0,
-     "pose": "auto"
-    }
-   ]
-  },
-  {
-   "id": "table_7msnr5o4r7",
+   "id": "table_8c0zcok1i6",
    "type": "table",
    "name": "Table",
    "scale": [
@@ -183,7 +161,7 @@
    ]
   },
   {
-   "id": "table_7msnr16ai8",
+   "id": "table_8c0zc5sdj7",
    "type": "table",
    "name": "Table",
    "scale": [
@@ -206,7 +184,7 @@
    ]
   },
   {
-   "id": "box_7msnrm8un9",
+   "id": "box_8c0zctguq8",
    "type": "box",
    "name": "Counter",
    "scale": [
@@ -227,12 +205,265 @@
      "pose": "auto"
     }
    ]
+  },
+  {
+   "id": "wall_8c0zcn9fd9",
+   "type": "wall",
+   "name": "Window wall",
+   "scale": [
+    2.4,
+    1.1,
+    1
+   ],
+   "autoHeading": false,
+   "keys": [
+    {
+     "s": 0,
+     "pos": [
+      0,
+      0,
+      -4
+     ],
+     "rotY": 0,
+     "pose": "auto"
+    }
+   ]
+  },
+  {
+   "id": "wall_8c0zc3t05a",
+   "type": "wall",
+   "name": "Back wall",
+   "scale": [
+    2.4,
+    1.1,
+    1
+   ],
+   "autoHeading": false,
+   "keys": [
+    {
+     "s": 0,
+     "pos": [
+      0,
+      0,
+      7
+     ],
+     "rotY": 0,
+     "pose": "auto"
+    }
+   ]
+  },
+  {
+   "id": "wall_8c0zc7dgsb",
+   "type": "wall",
+   "name": "Side wall",
+   "scale": [
+    1.9,
+    1.1,
+    1
+   ],
+   "autoHeading": false,
+   "keys": [
+    {
+     "s": 0,
+     "pos": [
+      -7,
+      0,
+      1.5
+     ],
+     "rotY": 90,
+     "pose": "auto"
+    }
+   ]
+  },
+  {
+   "id": "wall_8c0zc7jtsc",
+   "type": "wall",
+   "name": "Side wall",
+   "scale": [
+    1.9,
+    1.1,
+    1
+   ],
+   "autoHeading": false,
+   "keys": [
+    {
+     "s": 0,
+     "pos": [
+      7,
+      0,
+      1.5
+     ],
+     "rotY": 90,
+     "pose": "auto"
+    }
+   ]
+  },
+  {
+   "id": "chair_8c0zc9vgrd",
+   "type": "chair",
+   "name": "Chair",
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "autoHeading": false,
+   "keys": [
+    {
+     "s": 0,
+     "pos": [
+      -4.3,
+      0,
+      1.5
+     ],
+     "rotY": 90,
+     "pose": "auto"
+    }
+   ]
+  },
+  {
+   "id": "chair_8c0zcz5nge",
+   "type": "chair",
+   "name": "Chair",
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "autoHeading": false,
+   "keys": [
+    {
+     "s": 0,
+     "pos": [
+      -2.7,
+      0,
+      1.5
+     ],
+     "rotY": -90,
+     "pose": "auto"
+    }
+   ]
+  },
+  {
+   "id": "chair_8c0zcn1vcf",
+   "type": "chair",
+   "name": "Chair",
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "autoHeading": false,
+   "keys": [
+    {
+     "s": 0,
+     "pos": [
+      2.7,
+      0,
+      2
+     ],
+     "rotY": 90,
+     "pose": "auto"
+    }
+   ]
+  },
+  {
+   "id": "chair_8c0zc260ug",
+   "type": "chair",
+   "name": "Chair",
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "autoHeading": false,
+   "keys": [
+    {
+     "s": 0,
+     "pos": [
+      4.3,
+      0,
+      2
+     ],
+     "rotY": -90,
+     "pose": "auto"
+    }
+   ]
+  },
+  {
+   "id": "table_8c0zcb9ivh",
+   "type": "table",
+   "name": "Table",
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "autoHeading": false,
+   "keys": [
+    {
+     "s": 0,
+     "pos": [
+      -3.5,
+      0,
+      -2.3
+     ],
+     "rotY": 0,
+     "pose": "auto"
+    }
+   ]
+  },
+  {
+   "id": "chair_8c0zchncyi",
+   "type": "chair",
+   "name": "Chair",
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "autoHeading": false,
+   "keys": [
+    {
+     "s": 0,
+     "pos": [
+      -3.5,
+      0,
+      -1.6
+     ],
+     "rotY": 180,
+     "pose": "auto"
+    }
+   ]
+  },
+  {
+   "id": "cylinder_8c0zcrxqoj",
+   "type": "cylinder",
+   "name": "Plant pot",
+   "scale": [
+    0.7,
+    1.3,
+    0.7
+   ],
+   "autoHeading": false,
+   "keys": [
+    {
+     "s": 0,
+     "pos": [
+      -6,
+      0,
+      5.8
+     ],
+     "rotY": 0,
+     "pose": "auto"
+    }
+   ]
   }
  ],
  "camera": {
   "keys": [
    {
-    "id": "ck_7msnrep5tf",
+    "id": "ck_8c0zdcldjp",
     "t": 0,
     "pos": [
      4.45,
@@ -247,7 +478,7 @@
     "ease": "smooth"
    },
    {
-    "id": "ck_7msnrhtdng",
+    "id": "ck_8c0zd8djxq",
     "t": 3.49,
     "pos": [
      4.05,
@@ -262,7 +493,7 @@
     "ease": "ease"
    },
    {
-    "id": "ck_7msnspocmi",
+    "id": "ck_8c0zdxm8cs",
     "t": 3.5,
     "pos": [
      0,
@@ -277,7 +508,7 @@
     "ease": "smooth"
    },
    {
-    "id": "ck_7msns7e7uj",
+    "id": "ck_8c0zdbqd2t",
     "t": 6.99,
     "pos": [
      0,
@@ -292,7 +523,7 @@
     "ease": "ease"
    },
    {
-    "id": "ck_7msnsudztl",
+    "id": "ck_8c0zdqn97v",
     "t": 7,
     "pos": [
      1.6,
@@ -307,7 +538,7 @@
     "ease": "smooth"
    },
    {
-    "id": "ck_7msnsxwi2m",
+    "id": "ck_8c0zd0u6sw",
     "t": 10.99,
     "pos": [
      1.5,
@@ -322,7 +553,7 @@
     "ease": "ease"
    },
    {
-    "id": "ck_7msnsvt08o",
+    "id": "ck_8c0zd6du4y",
     "t": 11,
     "pos": [
      -1.6,
@@ -337,7 +568,7 @@
     "ease": "smooth"
    },
    {
-    "id": "ck_7msns314dp",
+    "id": "ck_8c0zdeuxvz",
     "t": 14.99,
     "pos": [
      -1.5,
@@ -352,7 +583,7 @@
     "ease": "ease"
    },
    {
-    "id": "ck_7msnskymtr",
+    "id": "ck_8c0zet03811",
     "t": 15,
     "pos": [
      0.7500000000000001,
@@ -367,7 +598,7 @@
     "ease": "smooth"
    },
    {
-    "id": "ck_7msnsdgy7s",
+    "id": "ck_8c0zeq3co12",
     "t": 18.99,
     "pos": [
      0.65,
@@ -385,7 +616,7 @@
  },
  "shots": [
   {
-   "id": "shot_7msnrupi8a",
+   "id": "shot_8c0zcxx6hk",
    "name": "Establishing the cafe",
    "start": 0,
    "end": 3.5,
@@ -408,7 +639,7 @@
    "aim": 0.9
   },
   {
-   "id": "shot_7msnr5mrsb",
+   "id": "shot_8c0zcn1dql",
    "name": "Two-shot",
    "start": 3.5,
    "end": 7,
@@ -430,7 +661,7 @@
    "ramp": null
   },
   {
-   "id": "shot_7msnrp5yxc",
+   "id": "shot_8c0zct4r4m",
    "name": "Over Theo's shoulder on Maya",
    "start": 7,
    "end": 11,
@@ -453,7 +684,7 @@
    "aim": 1.58
   },
   {
-   "id": "shot_7msnruaj3d",
+   "id": "shot_8c0zcm13wn",
    "name": "Over Maya's shoulder on Theo",
    "start": 11,
    "end": 15,
@@ -476,7 +707,7 @@
    "aim": 1.58
   },
   {
-   "id": "shot_7msnrhicwe",
+   "id": "shot_8c0zcah5to",
    "name": "Close-up on Maya",
    "start": 15,
    "end": 19,
@@ -501,35 +732,35 @@
  ],
  "notes": [
   {
-   "id": "note_7msnrgtolh",
+   "id": "note_8c0zdwn6er",
    "t0": 0,
    "t1": 3.5,
    "what": "A quiet cafe in the late afternoon; Maya and Theo sit across a small table.",
    "fix": ""
   },
   {
-   "id": "note_7msnstg8rk",
+   "id": "note_8c0zdw6hpu",
    "t0": 3.5,
    "t1": 7,
    "what": "Theo slides an envelope across the table. Theo says, in a low calm voice: \"It's everything you asked for.\"",
    "fix": ""
   },
   {
-   "id": "note_7msnsuu82n",
+   "id": "note_8c0zdhfs7x",
    "t0": 7,
    "t1": 11,
    "what": "Maya looks at the envelope, then up at him, not touching it.",
    "fix": ""
   },
   {
-   "id": "note_7msnsrkssq",
+   "id": "note_8c0zdak1r10",
    "t0": 11,
    "t1": 15,
    "what": "Theo leans back and waits, a faint smile.",
    "fix": ""
   },
   {
-   "id": "note_7msns3bmct",
+   "id": "note_8c0ze1nec13",
    "t0": 15,
    "t1": 19,
    "what": "Maya says, in a quiet American accent: \"Then why does it feel like a trap?\" Hold on her face as the room goes silent.",

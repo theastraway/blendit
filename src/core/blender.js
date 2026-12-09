@@ -4,6 +4,19 @@ import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
 import { CATALOG, GROUNDS } from './model.js';
 import { evaluate } from './evaluate.js';
 import { buildPrompt, presetLabel } from './describe.js';
+import { roadMeshes } from './roads.js';
+
+const yUpToZUp = (v) => [r4(v[0]), r4(-v[2]), r4(v[1])];
+
+// extruded side profile as a closed prism, in Blender coordinates
+function profileMesh(pt) {
+  const n = pt.pts.length, w = pt.width / 2;
+  const verts = [];
+  for (const x of [-w, w]) for (const [z, y] of pt.pts) verts.push(yUpToZUp([x, y, z]));
+  const faces = [[...Array(n).keys()], [...Array(n).keys()].map((i) => n + i).reverse()];
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n; faces.push([i, j, n + j, n + i]); }
+  return { verts, faces };
+}
 
 const C = new Matrix4().set(1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1); // three (Y-up) -> blender (Z-up)
 const Ci = C.clone().invert();
@@ -24,10 +37,11 @@ function partsFor(type) {
     const b = toBlender(m, false);
     const sc = pt.scale || [1, 1, 1];
     let dims;
+    if (pt.shape === 'profile') return { shape: 'mesh', ...profileMesh(pt), dims: [], loc: b.loc, quat: b.quat, scale: [sc[0], sc[2], sc[1]], tone: pt.tone || 0 };
     if (pt.shape === 'box') dims = [pt.size[0], pt.size[2], pt.size[1]];
     else if (pt.shape === 'cyl' || pt.shape === 'cone') dims = [pt.size[0], pt.size[1]];
     else dims = [pt.size[0]];
-    return { shape: pt.shape, dims, loc: b.loc, quat: b.quat, scale: [sc[0], sc[2], sc[1]] };
+    return { shape: pt.shape, dims, loc: b.loc, quat: b.quat, scale: [sc[0], sc[2], sc[1]], tone: pt.tone || 0, seg: pt.seg || 24 };
   });
 }
 
@@ -59,6 +73,7 @@ export function bakeForBlender(p, opts = {}) {
     ground: { color: GROUNDS[p.world?.ground]?.color || '#999999', size: p.world?.size || 400 },
     dof: p.dof || { enabled: false, fstop: 2.8 },
     camera: cam, objects: objs, markers, prompt: buildPrompt(p),
+    roads: roadMeshes(p).map((m) => ({ name: m.name, color: m.color, verts: m.verts.map(yUpToZUp), faces: m.faces })),
   };
 }
 
@@ -94,13 +109,18 @@ def add_part(pt, mat, parent, coll):
     elif s == 'cyl':
         bpy.ops.mesh.primitive_cylinder_add(radius=d[0], depth=d[1], vertices=24)
         o = bpy.context.active_object
+    elif s == 'mesh':
+        me = bpy.data.meshes.new('part'); me.from_pydata([tuple(v) for v in pt['verts']], [], [tuple(f) for f in pt['faces']]); me.update()
+        o = bpy.data.objects.new('part', me); bpy.context.scene.collection.objects.link(o)
     elif s == 'cone':
-        bpy.ops.mesh.primitive_cone_add(radius1=d[0], depth=d[1], vertices=24)
+        bpy.ops.mesh.primitive_cone_add(radius1=d[0], depth=d[1], vertices=pt.get('seg', 24))
         o = bpy.context.active_object
     else:
         bpy.ops.mesh.primitive_uv_sphere_add(radius=d[0], segments=24, ring_count=12)
         o = bpy.context.active_object
-    if s != 'box':
+    if s == 'mesh':
+        o.scale = tuple(pt['scale'])
+    elif s != 'box':
         o.scale = tuple(pt['scale'])
     else:
         o.scale = (o.scale[0] * pt['scale'][0], o.scale[1] * pt['scale'][1], o.scale[2] * pt['scale'][2])
@@ -138,6 +158,10 @@ def main():
     g = bpy.context.active_object; g.name = 'Ground'; g.data.materials.append(ground_mat)
     for c in list(g.users_collection): c.objects.unlink(g)
     coll.objects.link(g)
+    dark = material('Blockout Glass', (0.33, 0.33, 0.33, 1))
+    for rd in DATA.get('roads', []):
+        me = bpy.data.meshes.new(rd['name']); me.from_pydata([tuple(v) for v in rd['verts']], [], [tuple(f) for f in rd['faces']]); me.update()
+        ro = bpy.data.objects.new(rd['name'], me); ro.data.materials.append(material(rd['name'], hex_rgba(rd['color']))); coll.objects.link(ro)
     # sun
     sun = bpy.data.lights.new('Sun', 'SUN'); sun.energy = 3
     so = bpy.data.objects.new('Sun', sun); so.rotation_euler = (math.radians(50), math.radians(10), math.radians(30)); coll.objects.link(so)
@@ -150,7 +174,7 @@ def main():
         root.scale = tuple(ob['scale'])
         root['mind_previs_type'] = ob['type']
         for pt in ob['parts']:
-            add_part(pt, grey, root, coll)
+            add_part(pt, dark if pt.get('tone') else grey, root, coll)
         for i, fr in enumerate(ob['frames']):
             root.location = fr[0:3]; root.rotation_quaternion = fr[3:7]
             if len(ob['frames']) > 1:

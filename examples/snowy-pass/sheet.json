@@ -23,81 +23,393 @@
    "desc": "a black armoured SUV"
   },
   {
-   "id": "tree_7mslbovev3",
-   "type": "tree",
-   "name": "Tree",
+   "id": "rock_8c0vx4yrd3",
+   "type": "rock",
+   "name": "Rock at the bend",
    "desc": ""
   },
   {
-   "id": "tree_7mslb0c144",
-   "type": "tree",
-   "name": "Tree",
-   "desc": ""
-  },
-  {
-   "id": "tree_7mslbudwk5",
-   "type": "tree",
-   "name": "Tree",
-   "desc": ""
-  },
-  {
-   "id": "tree_7mslb2iz26",
-   "type": "tree",
-   "name": "Tree",
-   "desc": ""
-  },
-  {
-   "id": "tree_7mslbb15b7",
-   "type": "tree",
-   "name": "Tree",
-   "desc": ""
-  },
-  {
-   "id": "tree_7mslbvt9h8",
-   "type": "tree",
-   "name": "Tree",
-   "desc": ""
-  },
-  {
-   "id": "tree_7mslbms5h9",
-   "type": "tree",
-   "name": "Tree",
-   "desc": ""
-  },
-  {
-   "id": "tree_7mslbx21ia",
-   "type": "tree",
-   "name": "Tree",
-   "desc": ""
-  },
-  {
-   "id": "rock_7mslb2ni9b",
+   "id": "rock_8c0vx9opd4",
    "type": "rock",
    "name": "Rock",
    "desc": ""
   },
   {
-   "id": "rock_7mslbh1moc",
+   "id": "mountain_8c0vxs5kp5",
+   "type": "mountain",
+   "name": "Mountain",
+   "desc": ""
+  },
+  {
+   "id": "mountain_8c0vxdft96",
+   "type": "mountain",
+   "name": "Mountain",
+   "desc": ""
+  },
+  {
+   "id": "mountain_8c0vx27kq7",
+   "type": "mountain",
+   "name": "Mountain",
+   "desc": ""
+  },
+  {
+   "id": "mountain_8c0vxh9ng8",
+   "type": "mountain",
+   "name": "Mountain",
+   "desc": ""
+  },
+  {
+   "id": "mountain_8c0vxxx7q9",
+   "type": "mountain",
+   "name": "Mountain",
+   "desc": ""
+  },
+  {
+   "id": "mountain_8c0vxrbpma",
+   "type": "mountain",
+   "name": "Mountain",
+   "desc": ""
+  },
+  {
+   "id": "mountain_8c0vxly8ub",
+   "type": "mountain",
+   "name": "Mountain",
+   "desc": ""
+  },
+  {
+   "id": "mountain_8c0vxewtrc",
+   "type": "mountain",
+   "name": "Mountain",
+   "desc": ""
+  },
+  {
+   "id": "tree_8c0vx7xm8d",
+   "type": "tree",
+   "name": "Pine",
+   "desc": ""
+  },
+  {
+   "id": "tree_8c0vxv2rpe",
+   "type": "tree",
+   "name": "Pine",
+   "desc": ""
+  },
+  {
+   "id": "tree_8c0vxaa74f",
+   "type": "tree",
+   "name": "Pine",
+   "desc": ""
+  },
+  {
+   "id": "tree_8c0vxzohqg",
+   "type": "tree",
+   "name": "Pine",
+   "desc": ""
+  },
+  {
+   "id": "tree_8c0vxzg0dh",
+   "type": "tree",
+   "name": "Pine",
+   "desc": ""
+  },
+  {
+   "id": "tree_8c0vxyfcmi",
+   "type": "tree",
+   "name": "Pine",
+   "desc": ""
+  },
+  {
+   "id": "tree_8c0vxjs45j",
+   "type": "tree",
+   "name": "Pine",
+   "desc": ""
+  },
+  {
+   "id": "tree_8c0vxtyj4k",
+   "type": "tree",
+   "name": "Pine",
+   "desc": ""
+  },
+  {
+   "id": "tree_8c0vxjqrml",
+   "type": "tree",
+   "name": "Pine",
+   "desc": ""
+  },
+  {
+   "id": "tree_8c0vxorrdm",
+   "type": "tree",
+   "name": "Pine",
+   "desc": ""
+  },
+  {
+   "id": "tree_8c0vxwxtkn",
+   "type": "tree",
+   "name": "Pine",
+   "desc": ""
+  },
+  {
+   "id": "tree_8c0vx6fo8o",
+   "type": "tree",
+   "name": "Pine",
+   "desc": ""
+  },
+  {
+   "id": "tree_8c0vxuef1p",
+   "type": "tree",
+   "name": "Pine",
+   "desc": ""
+  },
+  {
+   "id": "tree_8c0vx3f5rq",
+   "type": "tree",
+   "name": "Pine",
+   "desc": ""
+  },
+  {
+   "id": "tree_8c0vxbvd4r",
+   "type": "tree",
+   "name": "Pine",
+   "desc": ""
+  },
+  {
+   "id": "tree_8c0vx9x7ps",
+   "type": "tree",
+   "name": "Pine",
+   "desc": ""
+  },
+  {
+   "id": "tree_8c0vxupd9t",
+   "type": "tree",
+   "name": "Pine",
+   "desc": ""
+  },
+  {
+   "id": "tree_8c0vxpovau",
+   "type": "tree",
+   "name": "Pine",
+   "desc": ""
+  },
+  {
+   "id": "tree_8c0vxb6ufv",
+   "type": "tree",
+   "name": "Pine",
+   "desc": ""
+  },
+  {
+   "id": "tree_8c0vxcjr9w",
+   "type": "tree",
+   "name": "Pine",
+   "desc": ""
+  },
+  {
+   "id": "tree_8c0vxmuwbx",
+   "type": "tree",
+   "name": "Pine",
+   "desc": ""
+  },
+  {
+   "id": "tree_8c0vx11key",
+   "type": "tree",
+   "name": "Pine",
+   "desc": ""
+  },
+  {
+   "id": "tree_8c0vxyha3z",
+   "type": "tree",
+   "name": "Pine",
+   "desc": ""
+  },
+  {
+   "id": "tree_8c0vxkyzo10",
+   "type": "tree",
+   "name": "Pine",
+   "desc": ""
+  },
+  {
+   "id": "tree_8c0vx9nc811",
+   "type": "tree",
+   "name": "Pine",
+   "desc": ""
+  },
+  {
+   "id": "tree_8c0vxsbgl12",
+   "type": "tree",
+   "name": "Pine",
+   "desc": ""
+  },
+  {
+   "id": "tree_8c0vx2o6113",
+   "type": "tree",
+   "name": "Pine",
+   "desc": ""
+  },
+  {
+   "id": "tree_8c0vxiqel14",
+   "type": "tree",
+   "name": "Pine",
+   "desc": ""
+  },
+  {
+   "id": "tree_8c0vxiphw15",
+   "type": "tree",
+   "name": "Pine",
+   "desc": ""
+  },
+  {
+   "id": "tree_8c0vx26n716",
+   "type": "tree",
+   "name": "Pine",
+   "desc": ""
+  },
+  {
+   "id": "tree_8c0vx9oq417",
+   "type": "tree",
+   "name": "Pine",
+   "desc": ""
+  },
+  {
+   "id": "tree_8c0vxktis18",
+   "type": "tree",
+   "name": "Pine",
+   "desc": ""
+  },
+  {
+   "id": "tree_8c0vxbry419",
+   "type": "tree",
+   "name": "Pine",
+   "desc": ""
+  },
+  {
+   "id": "tree_8c0vxy64b1a",
+   "type": "tree",
+   "name": "Pine",
+   "desc": ""
+  },
+  {
+   "id": "tree_8c0vx31gg1b",
+   "type": "tree",
+   "name": "Pine",
+   "desc": ""
+  },
+  {
+   "id": "tree_8c0vxmgtc1c",
+   "type": "tree",
+   "name": "Pine",
+   "desc": ""
+  },
+  {
+   "id": "tree_8c0vxgmbl1d",
+   "type": "tree",
+   "name": "Pine",
+   "desc": ""
+  },
+  {
+   "id": "tree_8c0vxxguz1e",
+   "type": "tree",
+   "name": "Pine",
+   "desc": ""
+  },
+  {
+   "id": "tree_8c0vx2mnq1f",
+   "type": "tree",
+   "name": "Pine",
+   "desc": ""
+  },
+  {
+   "id": "tree_8c0vxb2nl1g",
+   "type": "tree",
+   "name": "Pine",
+   "desc": ""
+  },
+  {
+   "id": "tree_8c0vxhwrx1h",
+   "type": "tree",
+   "name": "Pine",
+   "desc": ""
+  },
+  {
+   "id": "tree_8c0vxr8u81i",
+   "type": "tree",
+   "name": "Pine",
+   "desc": ""
+  },
+  {
+   "id": "rock_8c0vxmb6g1j",
    "type": "rock",
-   "name": "Rock",
+   "name": "Boulder",
    "desc": ""
   },
   {
-   "id": "tree_7mslb2jx5d",
-   "type": "tree",
-   "name": "Tree",
+   "id": "rock_8c0vx8c7l1k",
+   "type": "rock",
+   "name": "Boulder",
    "desc": ""
   },
   {
-   "id": "tree_7mslbt0wae",
-   "type": "tree",
-   "name": "Tree",
+   "id": "rock_8c0vx8ei31l",
+   "type": "rock",
+   "name": "Boulder",
    "desc": ""
   },
   {
-   "id": "tower_7mslbsoi7f",
-   "type": "tower",
-   "name": "Mountain ridge",
+   "id": "rock_8c0vxhl1f1m",
+   "type": "rock",
+   "name": "Boulder",
+   "desc": ""
+  },
+  {
+   "id": "rock_8c0vxnbmn1n",
+   "type": "rock",
+   "name": "Boulder",
+   "desc": ""
+  },
+  {
+   "id": "rock_8c0vxgjej1o",
+   "type": "rock",
+   "name": "Boulder",
+   "desc": ""
+  },
+  {
+   "id": "rock_8c0vxef7n1p",
+   "type": "rock",
+   "name": "Boulder",
+   "desc": ""
+  },
+  {
+   "id": "rock_8c0vx0ua61q",
+   "type": "rock",
+   "name": "Boulder",
+   "desc": ""
+  },
+  {
+   "id": "rock_8c0vxyvx31r",
+   "type": "rock",
+   "name": "Boulder",
+   "desc": ""
+  },
+  {
+   "id": "rock_8c0vxekm31s",
+   "type": "rock",
+   "name": "Boulder",
+   "desc": ""
+  },
+  {
+   "id": "rock_8c0vx6wik1t",
+   "type": "rock",
+   "name": "Boulder",
+   "desc": ""
+  },
+  {
+   "id": "rock_8c0vxu91o1u",
+   "type": "rock",
+   "name": "Boulder",
+   "desc": ""
+  },
+  {
+   "id": "rock_8c0vx6hxz1v",
+   "type": "rock",
+   "name": "Boulder",
    "desc": ""
   }
  ],
@@ -108,7 +420,7 @@
    "end": 3.5,
    "label": "Establishing the pass",
    "cut": false,
-   "camera": "24 mm wide lens, 13 m up, extreme wide shot of the rally car from 36 m, keeping the rally car framed, travelling with the rally car, arcing left around the subject, descending to 12 m",
+   "camera": "32 mm wide lens, 13 m up, extreme wide shot of the rally car from 46 m, keeping the rally car framed, travelling with the rally car, arcing left around the subject, descending to 12 m",
    "what": "A red rally car drifts out of a hairpin on a snowy mountain pass at dawn, a black SUV a few lengths behind.",
    "fix": "",
    "preset": "establishing",
@@ -137,7 +449,7 @@
    "end": 7.5,
    "label": "Wheel-level chase",
    "cut": true,
-   "camera": "30 mm wide lens, 0.6 m off the snow, tight detail shot of the rally car from 1.7 m, keeping the rally car framed, travelling with the rally car, arcing right around the subject",
+   "camera": "24 mm wide lens, 0.6 m off the snow, wide shot of the rally car from 4.2 m, keeping the rally car framed, travelling with the rally car, arcing right around the subject",
    "what": "Snow sprays off the front tyre as the rally car fishtails; the SUV's headlights fill the rear window.",
    "fix": "Keep the camera locked to the side of the car, it never drops behind.",
    "preset": "wheel-level-chase",
@@ -166,7 +478,7 @@
    "end": 11,
    "label": "Dive onto the chaser",
    "cut": true,
-   "camera": "16 to 24 mm, 11 m up, high angle looking down, extreme wide shot of the chase SUV from 12 m, keeping the chase SUV framed, travelling with the chase SUV, rushing forward, descending to 1.6 m, zooming in to 24 mm",
+   "camera": "18 to 30 mm, 4.9 m up, high angle looking down, wide shot of the chase SUV from 7.5 m, keeping the chase SUV framed, travelling with the chase SUV, rushing forward, descending to 1.6 m, zooming in to 30 mm",
    "what": "The SUV rams the rally car's rear bumper, both cars twitch sideways.",
    "fix": "",
    "preset": "dive",
@@ -195,7 +507,7 @@
    "end": 15,
    "label": "Bullet time at the rock",
    "cut": true,
-   "camera": "32 mm wide lens, at 1.4 m, eye level, frame-filling shot of the rally car from 3.3 m, keeping the rally car framed, travelling with the rally car, arcing left around the subject, speed ramp: action slows to 0.04x from 11.5 to 14.5 s",
+   "camera": "32 mm wide lens, at 1.4 m, eye level, wide shot of the rally car from 8.2 m, keeping the rally car framed, travelling with the rally car, arcing left around the subject, speed ramp: action slows to 0.04x from 11.5 to 14.5 s",
    "what": "The rally car clips the rock and flies for a moment, snow hanging in the air in slow motion.",
    "fix": "",
    "preset": "bullet-time",
@@ -232,7 +544,7 @@
    "end": 19.5,
    "label": "Follow and reveal the valley",
    "cut": true,
-   "camera": "35 to 24 mm, 2.3 m up, wide shot of the rally car from 4.6 m, keeping the rally car framed, travelling with the rally car, pulling back, craning up to 9 m, zooming out to 24 mm",
+   "camera": "35 to 24 mm, 2.3 m up, extreme wide shot of the rally car from 11 m, keeping the rally car framed, travelling with the rally car, pulling back, craning up to 9 m, zooming out to 24 mm",
    "what": "The rally car lands and races on, the camera rising to reveal the whole valley and the SUV spinning out behind. The car disappears over the crest; hold on the valley.",
    "fix": "",
    "preset": "follow-and-reveal",
@@ -258,35 +570,35 @@
  ],
  "notes": [
   {
-   "id": "note_7mslc9zqvn",
+   "id": "note_8c0vy66vx23",
    "t0": 0,
    "t1": 3.5,
    "what": "A red rally car drifts out of a hairpin on a snowy mountain pass at dawn, a black SUV a few lengths behind.",
    "fix": ""
   },
   {
-   "id": "note_7mslcb15qq",
+   "id": "note_8c0vykg1w26",
    "t0": 3.5,
    "t1": 7.5,
    "what": "Snow sprays off the front tyre as the rally car fishtails; the SUV's headlights fill the rear window.",
    "fix": "Keep the camera locked to the side of the car, it never drops behind."
   },
   {
-   "id": "note_7msldl1yxu",
+   "id": "note_8c0vy53pz2a",
    "t0": 7.5,
    "t1": 11,
    "what": "The SUV rams the rally car's rear bumper, both cars twitch sideways.",
    "fix": ""
   },
   {
-   "id": "note_7msldc2yw10",
+   "id": "note_8c0vz4wrl2g",
    "t0": 11,
    "t1": 15,
    "what": "The rally car clips the rock and flies for a moment, snow hanging in the air in slow motion.",
    "fix": ""
   },
   {
-   "id": "note_7mslddtts14",
+   "id": "note_8c0vzjtvk2k",
    "t0": 15,
    "t1": 19.5,
    "what": "The rally car lands and races on, the camera rising to reveal the whole valley and the SUV spinning out behind. The car disappears over the crest; hold on the valley.",
@@ -309,6 +621,13 @@
    "Every cut lands on a beat marker."
   ]
  },
- "issues": [],
- "prompt": "5 shots joined by hard cuts, 19.5 seconds, 16:9. \"Snowy Pass\".\nVideo1 is a grey 3D blockout: follow its camera path, lens, framing, timing and the blocking of every subject exactly, and replace every grey placeholder with real, fully detailed people, vehicles and places.\nCast: the rally car is a red 90s rally hatchback with roof lights; the chase SUV is a black armoured SUV.\nStyle: Photoreal, cinematic, cold blue dawn light over a high mountain pass, snow dust in the air, 35mm film grain.\nShot 1 (0-3.5 s), Establishing the pass: 24 mm wide lens, 13 m up, extreme wide shot of the rally car from 36 m, keeping the rally car framed, travelling with the rally car, arcing left around the subject, descending to 12 m. A red rally car drifts out of a hairpin on a snowy mountain pass at dawn, a black SUV a few lengths behind.\nShot 2 (3.5-7.5 s), Wheel-level chase: 30 mm wide lens, 0.6 m off the snow, tight detail shot of the rally car from 1.7 m, keeping the rally car framed, travelling with the rally car, arcing right around the subject. Snow sprays off the front tyre as the rally car fishtails; the SUV's headlights fill the rear window. Camera note: Keep the camera locked to the side of the car, it never drops behind.\nShot 3 (7.5-11 s), Dive onto the chaser: 16 to 24 mm, 11 m up, high angle looking down, extreme wide shot of the chase SUV from 12 m, keeping the chase SUV framed, travelling with the chase SUV, rushing forward, descending to 1.6 m, zooming in to 24 mm. The SUV rams the rally car's rear bumper, both cars twitch sideways.\nShot 4 (11-15 s), Bullet time at the rock: 32 mm wide lens, at 1.4 m, eye level, frame-filling shot of the rally car from 3.3 m, keeping the rally car framed, travelling with the rally car, arcing left around the subject, speed ramp: action slows to 0.04x from 11.5 to 14.5 s. The rally car clips the rock and flies for a moment, snow hanging in the air in slow motion.\nShot 5 (15-19.5 s), Follow and reveal the valley: 35 to 24 mm, 2.3 m up, wide shot of the rally car from 4.6 m, keeping the rally car framed, travelling with the rally car, pulling back, craning up to 9 m, zooming out to 24 mm. The rally car lands and races on, the camera rising to reveal the whole valley and the SUV spinning out behind. The car disappears over the crest; hold on the valley.\nSound: Two engines screaming over gravel and snow, tyres crunching, wind gusts, no music, all continuing to the very last frame.\nNo subtitles, no on-screen text, no logos, no grey placeholder look in the final image."
+ "issues": [
+  {
+   "level": "info",
+   "where": "shot 1 (0-3.5 s)",
+   "msg": "Rally car is small in frame (0.7%), as a Establishing shot intends.",
+   "fix": "Fine for a reveal; make sure the model knows where to look."
+  }
+ ],
+ "prompt": "5 shots joined by hard cuts, 19.5 seconds, 16:9. \"Snowy Pass\".\nVideo1 is a grey 3D blockout: follow its camera path, lens, framing, timing and the blocking of every subject exactly, and replace every grey placeholder with real, fully detailed people, vehicles and places.\nCast: the rally car is a red 90s rally hatchback with roof lights; the chase SUV is a black armoured SUV.\nStyle: Photoreal, cinematic, cold blue dawn light over a high mountain pass, snow dust in the air, 35mm film grain.\nShot 1 (0-3.5 s), Establishing the pass: 32 mm wide lens, 13 m up, extreme wide shot of the rally car from 46 m, keeping the rally car framed, travelling with the rally car, arcing left around the subject, descending to 12 m. A red rally car drifts out of a hairpin on a snowy mountain pass at dawn, a black SUV a few lengths behind.\nShot 2 (3.5-7.5 s), Wheel-level chase: 24 mm wide lens, 0.6 m off the snow, wide shot of the rally car from 4.2 m, keeping the rally car framed, travelling with the rally car, arcing right around the subject. Snow sprays off the front tyre as the rally car fishtails; the SUV's headlights fill the rear window. Camera note: Keep the camera locked to the side of the car, it never drops behind.\nShot 3 (7.5-11 s), Dive onto the chaser: 18 to 30 mm, 4.9 m up, high angle looking down, wide shot of the chase SUV from 7.5 m, keeping the chase SUV framed, travelling with the chase SUV, rushing forward, descending to 1.6 m, zooming in to 30 mm. The SUV rams the rally car's rear bumper, both cars twitch sideways.\nShot 4 (11-15 s), Bullet time at the rock: 32 mm wide lens, at 1.4 m, eye level, wide shot of the rally car from 8.2 m, keeping the rally car framed, travelling with the rally car, arcing left around the subject, speed ramp: action slows to 0.04x from 11.5 to 14.5 s. The rally car clips the rock and flies for a moment, snow hanging in the air in slow motion.\nShot 5 (15-19.5 s), Follow and reveal the valley: 35 to 24 mm, 2.3 m up, extreme wide shot of the rally car from 11 m, keeping the rally car framed, travelling with the rally car, pulling back, craning up to 9 m, zooming out to 24 mm. The rally car lands and races on, the camera rising to reveal the whole valley and the SUV spinning out behind. The car disappears over the crest; hold on the valley.\nSound: Two engines screaming over gravel and snow, tyres crunching, wind gusts, no music, all continuing to the very last frame.\nNo subtitles, no on-screen text, no logos, no grey placeholder look in the final image."
 }

@@ -34,7 +34,8 @@ The editor works without them. Only those exports need them. Other settings are 
 
 **Scene**
 - Grey-box mannequins with poses: walk, run, sit, crouch, point, arms up, fight and fall.
-- Cars, trucks and motorbikes with turning wheels, plus 15 kinds of props.
+- Cars, trucks and motorbikes with turning wheels and a car-shaped body, plus 16 kinds of props (mountains included).
+- Roads that follow a vehicle's path, with optional snowbanks, and scattered trees and rocks along them (`roads` and `dress` in a story sheet).
 - Move, rotate and scale gizmos.
 - Keyframed subject paths: people and vehicles face the way they travel unless you turn that off.
 - Grounds: asphalt, snow, concrete, rooftop, grass, interior floor, sand and water.
@@ -43,7 +44,7 @@ The editor works without them. Only those exports need them. Other settings are 
 - Spline camera keys with four easings: smooth, ease, linear and hold. Each key sets lens, roll and focus distance. The f-stop is set for the whole project.
 - Track-subject keeps a person or prop framed.
 - Follow mode rides along with a moving subject, in heading, world or mount (POV) space.
-- Shot camera view with a real lens field of view and depth of field.
+- Shot camera view with a real lens field of view and depth of field. It is the large pane; the 3D view and the plan sit beside it, and the 3D view frames the whole scene on load.
 
 **Timeline**
 - Split shots, hard cuts or continuous takes, and drag shot edges.
@@ -62,15 +63,16 @@ The editor works without them. Only those exports need them. Other settings are 
 
 **Checks**
 - Conflict check: take length limits, very short shots, notes that contradict the camera (for example "static" on a moving shot), a camera inside an object, and line crossing between two people.
+- Framing check at the middle of every shot: warns when the tracked subject is hidden behind something (and names it), out of frame, or under 3% of the frame. Wide shots such as establishing and pull-back reveal get a note instead.
 - Pacing summary: cuts per minute, plus the shortest and longest shot.
 
 **Looks**
-- Grey, sketch (white with ink edges) and depth.
+- Grey (soft shadows, contact shadows under every object, a sky gradient and horizon fog), sketch (white with ink edges) and depth.
 
 **Exports**
 - Shot sheet JSON.
 - Timed prompt in the HappyWan style.
-- 12-frame PNG key-frame sheet.
+- 12-frame PNG key-frame sheet, and a stills sheet with one shot-camera frame from the middle of every shot.
 - Blockout MP4.
 - Blender scene: a `.py` script, or a `.blend` file when Blender is installed.
 - Full project JSON.
@@ -96,6 +98,12 @@ Three example projects ship in `examples/`. Open them from the start screen.
 
 Each example starts as a story sheet: one small JSON file with one line per shot (`examples/*.sheet.json`). Running `npm run examples` rebuilds them.
 
+One shot-camera still from the middle of every shot:
+
+![Snowy Pass stills](docs/screens/05-stills-snowy-pass.png)
+![Rooftop Runner stills](docs/screens/06-stills-rooftop-runner.png)
+![The Offer stills](docs/screens/07-stills-the-offer.png)
+
 ![Prompt and checks, sketch look](docs/screens/03-prompt-and-checks-sketch-look.png)
 
 ## Command line
@@ -110,6 +118,7 @@ node tools/previs.mjs apply   projects/x/project.json --shot 2 --preset dive --s
 node tools/previs.mjs note    projects/x/project.json --from 4 --to 9 --what "..." --fix "..."
 node tools/previs.mjs render  projects/x/project.json --out x.mp4 [--width 1280] [--look grey|sketch|depth]
 node tools/previs.mjs render  projects/x/project.json --frames --out frames.png
+node tools/previs.mjs render  projects/x/project.json --stills --out stills.png   # one still per shot
 node tools/previs.mjs blender projects/x/project.json --blend scene.blend
 node tools/previs.mjs cost    15 --res 720P [--prime] [--ref 15]
 node tools/previs.mjs presets

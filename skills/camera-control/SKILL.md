@@ -29,7 +29,10 @@ Write a story sheet: one small JSON file, one line per shot. Copy the shape of `
 ```
 
 - Units are metres and seconds. `path` points are `[x, z, seconds]`; `at` is `[x, z]`. Y is up.
-- Cast types: person, car, truck, bike, box, crate, cylinder, ball, wall, ramp, tree, rock, building, tower, lamp, barrier, chair, table, water.
+- Cast types: person, car, truck, bike, box, crate, cylinder, ball, wall, ramp, tree, mountain, rock, building, tower, lamp, barrier, chair, table, water.
+- Props take `rot` (degrees), `scale` (a number or `[x, y, z]`) and `y`. Keep them life-size: a 40 m tower in the middle of a road fills the shot camera.
+- `"roads": [{ "follow": "car", "width": 9, "banks": 1.1, "extend": [40, 40] }]` lays a road along a cast member's path (banks are snowbanks along both edges).
+- `"dress": [{ "road": 0, "type": "tree", "every": 8, "offset": [11, 30], "scale": [0.8, 1.5], "density": 0.8, "seed": 7 }]` scatters props along a road, clear of the road itself. See `examples/snowy-pass.sheet.json`.
 - Poses: auto, stand, walk, run, sit, crouch, point, arms-up, fight, fall. `auto` picks walk or run from the speed.
 - Grounds: asphalt, snow, concrete, rooftop, grass, floor, sand, water.
 - `cut: false` on a shot makes it continue the previous camera move instead of hard-cutting.
@@ -71,9 +74,12 @@ Rules of thumb:
 node tools/previs.mjs describe projects/<name>/project.json    # one camera sentence per shot
 node tools/previs.mjs check    projects/<name>/project.json    # conflicts + pacing, exit 1 on errors
 node tools/previs.mjs render   projects/<name>/project.json --frames --out /tmp/frames.png   # 12 key frames
+node tools/previs.mjs render   projects/<name>/project.json --stills --out /tmp/stills.png   # one still per shot, mid-shot
 ```
 
-Look at the key-frame sheet. For each frame, ask:
+`check` also tests every shot at its middle: it warns when the subject is hidden (and names the blocker), out of frame, or under 3% of the frame. Fix every such warning.
+
+Look at the stills sheet and the key-frame sheet. For each frame, ask:
 - Is the subject in frame and the right size for the shot name (wide, medium, close-up)?
 - Is anything between the camera and the subject (a wall, another person's back)?
 - Does the camera height make sense (eye level for dialogue, low for hero, high for establishing)?
