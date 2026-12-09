@@ -1,0 +1,108 @@
+// Story sheets: a small hand-written JSON (one line per shot) that builds into a full project.
+//
+// {
+//   "title": "Snowy pass", "aspect": "16:9", "ground": "snow", "style": "...", "sound": "...",
+//   "cast":  [{ "id": "car", "type": "car", "name": "Rally car", "desc": "red 90s rally hatchback",
+//               "path": [[x, z, s], ...] | "at": [x, z], "face": deg, "pose": "stand", "poses": [[s, "run"], ...] }],
+//   "props": [{ "type": "tree", "at": [x, z], "rot": 0, "scale": 1 }],
+//   "shots": [{ "len": 4, "preset": "wheel-level-chase", "subject": "car", "speed": "slow-mo-hit",
+//               "name": "...", "what": "...", "fix": "...", "cut": true }],
+//   "beats": [1.0, 2.5]
+// }
+import { CATALOG, newObject, newProject, newShot, normalizeProject, sortProject, uid } from './model.js';
+import { applyCameraPreset, applySpeedPreset, PRESETS_BY_ID, SPEED_BY_ID, firstSubject } from './presets.js';
+
+export function validateSheet(sheet) {
+  const errs = [];
+  if (!sheet || typeof sheet !== 'object') return ['Sheet is not a JSON object.'];
+  if (!Array.isArray(sheet.shots) || !sheet.shots.length) errs.push('Sheet needs a non-empty "shots" array.');
+  const ids = new Set();
+  for (const c of sheet.cast || []) {
+    if (!c.id) errs.push('Every cast member needs an "id".');
+    if (ids.has(c.id)) errs.push(`Duplicate cast id "${c.id}".`);
+    ids.add(c.id);
+    if (c.type && !CATALOG[c.type]) errs.push(`Cast "${c.id}": unknown type "${c.type}". Types: ${Object.keys(CATALOG).join(', ')}.`);
+    if (!c.path && !c.at) errs.push(`Cast "${c.id}": give "at": [x, z] or "path": [[x, z, seconds], ...].`);
+  }
+  for (const pr of sheet.props || []) if (!CATALOG[pr.type]) errs.push(`Prop: unknown type "${pr.type}".`);
+  (sheet.shots || []).forEach((s, i) => {
+    if (!(s.len > 0)) errs.push(`Shot ${i + 1}: "len" (seconds) must be > 0.`);
+    if (s.preset && !PRESETS_BY_ID[s.preset]) errs.push(`Shot ${i + 1}: unknown preset "${s.preset}". Presets: ${Object.keys(PRESETS_BY_ID).join(', ')}.`);
+    if (s.speed && !SPEED_BY_ID[s.speed]) errs.push(`Shot ${i + 1}: unknown speed ramp "${s.speed}". Ramps: ${Object.keys(SPEED_BY_ID).join(', ')}.`);
+    if (s.subject && !ids.has(s.subject)) errs.push(`Shot ${i + 1}: subject "${s.subject}" is not in the cast.`);
+  });
+  return errs;
+}
+
+export function buildFromSheet(sheet, name) {
+  const errs = validateSheet(sheet);
+  if (errs.length) { const e = new Error('Sheet is not valid:\n- ' + errs.join('\n- ')); e.errors = errs; throw e; }
+  const duration = sheet.shots.reduce((a, s) => a + s.len, 0);
+  const p = newProject(name || slug(sheet.title || 'story'), { duration, title: sheet.title, style: sheet.style, sound: sheet.sound });
+  p.aspect = sheet.aspect || '16:9';
+  p.fps = sheet.fps || 24;
+  p.world.ground = sheet.ground || 'asphalt';
+  if (sheet.dof) p.dof = { enabled: true, fstop: sheet.dof.fstop || 2.8 };
+  for (const c of sheet.cast || []) {
+    const type = c.type || 'person';
+    const o = newObject(type, { id: c.id, name: c.name || CATALOG[type].label });
+    if (c.desc) o.desc = c.desc;
+    if (c.scale) o.scale = Array.isArray(c.scale) ? c.scale : [c.scale, c.scale, c.scale];
+    const y = c.y || 0;
+    if (c.path) {
+      o.keys = c.path.map((q) => (q.length >= 4 ? { s: q[3], pos: [q[0], q[1], q[2]], rotY: 0, pose: 'auto' } : { s: q[2], pos: [q[0], y, q[1]], rotY: 0, pose: 'auto' }));
+      o.autoHeading = c.autoHeading ?? true;
+    } else {
+      o.keys = [{ s: 0, pos: [c.at[0], y, c.at[1]], rotY: c.face || 0, pose: c.pose || 'auto' }];
+      o.autoHeading = false;
+    }
+    for (const [s, pose] of c.poses || []) {
+      const k = o.keys.find((x) => Math.abs(x.s - s) < 0.01);
+      if (k) k.pose = pose; else o.keys.push({ s, pos: null, rotY: c.face || 0, pose, poseOnly: true });
+    }
+    // pose-only keys borrow the path position at that time (keeps the path shape)
+    o.keys = o.keys.filter((k) => !k.poseOnly).concat(o.keys.filter((k) => k.poseOnly).map((k) => ({ ...k, poseOnly: undefined, pos: interpLinear(o.keys.filter((x) => !x.poseOnly), k.s) })));
+    o.keys.sort((a, b) => a.s - b.s);
+    p.objects.push(o);
+  }
+  for (const pr of sheet.props || []) {
+    const o = newObject(pr.type, { name: pr.name || CATALOG[pr.type].label, pos: [pr.at[0], pr.y || 0, pr.at[1]], rotY: pr.rot || 0 });
+    if (pr.scale) o.scale = Array.isArray(pr.scale) ? pr.scale : [pr.scale, pr.scale, pr.scale];
+    o.autoHeading = false;
+    p.objects.push(o);
+  }
+  // shots
+  p.shots = [];
+  let t = 0;
+  sheet.shots.forEach((s, i) => {
+    const sh = newShot(t, t + s.len, { name: s.name || '', cut: i === 0 ? true : s.cut !== false });
+    p.shots.push(sh);
+    t += s.len;
+  });
+  sortProject(p);
+  p.camera.keys = [];
+  sheet.shots.forEach((s, i) => {
+    if (s.speed) applySpeedPreset(p, i, s.speed);
+  });
+  sheet.shots.forEach((s, i) => {
+    const cut = p.shots[i].cut;
+    applyCameraPreset(p, i, s.preset || 'push-in', s.subject || firstSubject(p));
+    p.shots[i].cut = cut;
+    if (s.name) p.shots[i].name = s.name;
+    if (s.what || s.fix) p.notes.push({ id: uid('note'), t0: p.shots[i].start, t1: p.shots[i].end, what: s.what || '', fix: s.fix || '' });
+  });
+  p.reference.beats = sheet.beats || [];
+  return normalizeProject(p);
+}
+
+function interpLinear(keys, s) {
+  if (!keys.length) return [0, 0, 0];
+  if (s <= keys[0].s) return keys[0].pos.slice();
+  for (let i = 0; i < keys.length - 1; i++) {
+    const a = keys[i], b = keys[i + 1];
+    if (s <= b.s) { const u = (s - a.s) / (b.s - a.s || 1); return a.pos.map((v, k) => v + (b.pos[k] - v) * u); }
+  }
+  return keys[keys.length - 1].pos.slice();
+}
+
+export function slug(s) { return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'project'; }

@@ -1,0 +1,12 @@
+MIND Previs
+Copyright 2026 MIND (m-i-n-d.ai)
+
+This product includes software developed by MIND (https://m-i-n-d.ai).
+
+Third-party software used at runtime, each under its own license:
+- three.js (MIT) - https://threejs.org
+- Vite (MIT) - https://vitejs.dev
+- puppeteer-core (Apache-2.0) - https://pptr.dev
+
+Optional external tools, not bundled: FFmpeg (LGPL/GPL), Blender (GPL),
+Google Chrome or Chromium. They are called as separate programs if installed.

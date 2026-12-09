@@ -1,0 +1,8 @@
+node_modules/
+web-dist/
+dist/
+projects/*
+!projects/.gitkeep
+.DS_Store
+*.blend1
+.cache/

@@ -1,0 +1,34 @@
+{
+  "title": "The Offer",
+  "aspect": "16:9",
+  "ground": "floor",
+  "style": "Photoreal, warm late-afternoon light through cafe windows, shallow depth of field, 50mm film look.",
+  "sound": "Quiet cafe room tone, cups on saucers, a coffee machine hissing in the background, no music, continuing to the very last frame",
+  "dof": { "fstop": 2 },
+  "cast": [
+    { "id": "maya", "type": "person", "name": "Maya", "desc": "a woman in her thirties in a dark green coat", "at": [-0.75, 0], "face": 90, "pose": "sit" },
+    { "id": "theo", "type": "person", "name": "Theo", "desc": "a man in his fifties in a grey suit", "at": [0.75, 0], "face": -90, "pose": "sit" }
+  ],
+  "props": [
+    { "type": "table", "at": [0, 0], "rot": 90, "scale": [0.6, 1, 1] },
+    { "type": "chair", "at": [-0.9, 0], "rot": 90 },
+    { "type": "chair", "at": [0.9, 0], "rot": -90 },
+    { "type": "wall", "at": [0, -4], "scale": [2, 1, 1], "name": "Window wall" },
+    { "type": "table", "at": [-3.5, 1.5] }, { "type": "table", "at": [3.5, 2] },
+    { "type": "box", "at": [5, -3], "scale": [2, 1.1, 0.8], "name": "Counter" }
+  ],
+  "shots": [
+    { "len": 3.5, "preset": "establishing", "subject": "maya", "name": "Establishing the cafe",
+      "what": "A quiet cafe in the late afternoon; Maya and Theo sit across a small table." },
+    { "len": 3.5, "preset": "two-shot", "subject": "maya", "name": "Two-shot",
+      "what": "Theo slides an envelope across the table. Theo says, in a low calm voice: \"It's everything you asked for.\"" },
+    { "len": 4, "preset": "over-the-shoulder", "subject": "maya", "name": "Over Theo's shoulder on Maya",
+      "what": "Maya looks at the envelope, then up at him, not touching it." },
+    { "len": 4, "preset": "over-the-shoulder", "subject": "theo", "name": "Over Maya's shoulder on Theo",
+      "what": "Theo leans back and waits, a faint smile." },
+    { "len": 4, "preset": "close-up", "subject": "maya", "name": "Close-up on Maya",
+      "what": "Maya says, in a quiet American accent: \"Then why does it feel like a trap?\" Hold on her face as the room goes silent.",
+      "fix": "Static, no camera movement beyond a slow drift." }
+  ],
+  "beats": [3.5, 7, 11, 15]
+}

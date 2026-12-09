@@ -1,0 +1,549 @@
+{
+ "version": 1,
+ "app": "mind-previs",
+ "name": "the-offer",
+ "title": "The Offer",
+ "fps": 24,
+ "duration": 19,
+ "aspect": "16:9",
+ "world": {
+  "ground": "floor",
+  "size": 400,
+  "fog": 0
+ },
+ "style": "Photoreal, warm late-afternoon light through cafe windows, shallow depth of field, 50mm film look.",
+ "sound": "Quiet cafe room tone, cups on saucers, a coffee machine hissing in the background, no music, continuing to the very last frame",
+ "look": "grey",
+ "dof": {
+  "enabled": true,
+  "fstop": 2
+ },
+ "objects": [
+  {
+   "id": "maya",
+   "type": "person",
+   "name": "Maya",
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "autoHeading": false,
+   "keys": [
+    {
+     "s": 0,
+     "pos": [
+      -0.75,
+      0,
+      0
+     ],
+     "rotY": 90,
+     "pose": "sit"
+    }
+   ],
+   "desc": "a woman in her thirties in a dark green coat"
+  },
+  {
+   "id": "theo",
+   "type": "person",
+   "name": "Theo",
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "autoHeading": false,
+   "keys": [
+    {
+     "s": 0,
+     "pos": [
+      0.75,
+      0,
+      0
+     ],
+     "rotY": -90,
+     "pose": "sit"
+    }
+   ],
+   "desc": "a man in his fifties in a grey suit"
+  },
+  {
+   "id": "table_7msnr8hyl3",
+   "type": "table",
+   "name": "Table",
+   "scale": [
+    0.6,
+    1,
+    1
+   ],
+   "autoHeading": false,
+   "keys": [
+    {
+     "s": 0,
+     "pos": [
+      0,
+      0,
+      0
+     ],
+     "rotY": 90,
+     "pose": "auto"
+    }
+   ]
+  },
+  {
+   "id": "chair_7msnrxe264",
+   "type": "chair",
+   "name": "Chair",
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "autoHeading": false,
+   "keys": [
+    {
+     "s": 0,
+     "pos": [
+      -0.9,
+      0,
+      0
+     ],
+     "rotY": 90,
+     "pose": "auto"
+    }
+   ]
+  },
+  {
+   "id": "chair_7msnrsmqv5",
+   "type": "chair",
+   "name": "Chair",
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "autoHeading": false,
+   "keys": [
+    {
+     "s": 0,
+     "pos": [
+      0.9,
+      0,
+      0
+     ],
+     "rotY": -90,
+     "pose": "auto"
+    }
+   ]
+  },
+  {
+   "id": "wall_7msnre8iw6",
+   "type": "wall",
+   "name": "Window wall",
+   "scale": [
+    2,
+    1,
+    1
+   ],
+   "autoHeading": false,
+   "keys": [
+    {
+     "s": 0,
+     "pos": [
+      0,
+      0,
+      -4
+     ],
+     "rotY": 0,
+     "pose": "auto"
+    }
+   ]
+  },
+  {
+   "id": "table_7msnr5o4r7",
+   "type": "table",
+   "name": "Table",
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "autoHeading": false,
+   "keys": [
+    {
+     "s": 0,
+     "pos": [
+      -3.5,
+      0,
+      1.5
+     ],
+     "rotY": 0,
+     "pose": "auto"
+    }
+   ]
+  },
+  {
+   "id": "table_7msnr16ai8",
+   "type": "table",
+   "name": "Table",
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "autoHeading": false,
+   "keys": [
+    {
+     "s": 0,
+     "pos": [
+      3.5,
+      0,
+      2
+     ],
+     "rotY": 0,
+     "pose": "auto"
+    }
+   ]
+  },
+  {
+   "id": "box_7msnrm8un9",
+   "type": "box",
+   "name": "Counter",
+   "scale": [
+    2,
+    1.1,
+    0.8
+   ],
+   "autoHeading": false,
+   "keys": [
+    {
+     "s": 0,
+     "pos": [
+      5,
+      0,
+      -3
+     ],
+     "rotY": 0,
+     "pose": "auto"
+    }
+   ]
+  }
+ ],
+ "camera": {
+  "keys": [
+   {
+    "id": "ck_7msnrep5tf",
+    "t": 0,
+    "pos": [
+     4.45,
+     2.5,
+     -3.1999999999999997
+    ],
+    "pan": 121.60750224624891,
+    "tilt": -14.42036696052307,
+    "roll": 0,
+    "lens": 24,
+    "focus": 6.30435563717657,
+    "ease": "smooth"
+   },
+   {
+    "id": "ck_7msnrhtdng",
+    "t": 3.49,
+    "pos": [
+     4.05,
+     2.4,
+     -2.8999999999999995
+    ],
+    "pan": 121.13897243697885,
+    "tilt": -14.688154816194603,
+    "roll": 0,
+    "lens": 24,
+    "focus": 5.797490836560244,
+    "ease": "ease"
+   },
+   {
+    "id": "ck_7msnspocmi",
+    "t": 3.5,
+    "pos": [
+     0,
+     1.6,
+     -3.2083333333333335
+    ],
+    "pan": -180,
+    "tilt": -1.785264502230218,
+    "roll": 0,
+    "lens": 35,
+    "focus": 3.209891396570572,
+    "ease": "smooth"
+   },
+   {
+    "id": "ck_7msns7e7uj",
+    "t": 6.99,
+    "pos": [
+     0,
+     1.6,
+     -2.951666666666667
+    ],
+    "pan": -180,
+    "tilt": -1.9403909635705345,
+    "roll": 0,
+    "lens": 35,
+    "focus": 2.9533601390807585,
+    "ease": "ease"
+   },
+   {
+    "id": "ck_7msnsudztl",
+    "t": 7,
+    "pos": [
+     1.6,
+     1.62,
+     -0.45
+    ],
+    "pan": 100.84030545433058,
+    "tilt": -16.086370124019954,
+    "roll": 0,
+    "lens": 50,
+    "focus": 2.4902007951167313,
+    "ease": "smooth"
+   },
+   {
+    "id": "ck_7msnsxwi2m",
+    "t": 10.99,
+    "pos": [
+     1.5,
+     1.62,
+     -0.42
+    ],
+    "pan": 100.57352341856092,
+    "tilt": -16.7759341621691,
+    "roll": 0,
+    "lens": 50,
+    "focus": 2.3906066175763843,
+    "ease": "ease"
+   },
+   {
+    "id": "ck_7msnsvt08o",
+    "t": 11,
+    "pos": [
+     -1.6,
+     1.62,
+     -0.45
+    ],
+    "pan": -100.84030545433058,
+    "tilt": -16.086370124019954,
+    "roll": 0,
+    "lens": 50,
+    "focus": 2.4902007951167313,
+    "ease": "smooth"
+   },
+   {
+    "id": "ck_7msns314dp",
+    "t": 14.99,
+    "pos": [
+     -1.5,
+     1.62,
+     -0.42
+    ],
+    "pan": -100.57352341856092,
+    "tilt": -16.7759341621691,
+    "roll": 0,
+    "lens": 50,
+    "focus": 2.3906066175763843,
+    "ease": "ease"
+   },
+   {
+    "id": "ck_7msnskymtr",
+    "t": 15,
+    "pos": [
+     0.7500000000000001,
+     1.25,
+     -1.15
+    ],
+    "pan": 127.47617956136138,
+    "tilt": -9.609210158079806,
+    "roll": 0,
+    "lens": 85,
+    "focus": 1.9170028690641023,
+    "ease": "smooth"
+   },
+   {
+    "id": "ck_7msnsdgy7s",
+    "t": 18.99,
+    "pos": [
+     0.65,
+     1.25,
+     -1.05
+    ],
+    "pan": 126.869897645844,
+    "tilt": -10.362459098431867,
+    "roll": 0,
+    "lens": 85,
+    "focus": 1.7790165822723518,
+    "ease": "ease"
+   }
+  ]
+ },
+ "shots": [
+  {
+   "id": "shot_7msnrupi8a",
+   "name": "Establishing the cafe",
+   "start": 0,
+   "end": 3.5,
+   "cut": true,
+   "preset": "establishing",
+   "track": "maya",
+   "follow": null,
+   "speed": [
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     1
+    ]
+   ],
+   "sceneOffset": 0,
+   "ramp": null,
+   "aim": 0.9
+  },
+  {
+   "id": "shot_7msnr5mrsb",
+   "name": "Two-shot",
+   "start": 3.5,
+   "end": 7,
+   "cut": true,
+   "preset": "two-shot",
+   "track": null,
+   "follow": null,
+   "speed": [
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     1
+    ]
+   ],
+   "sceneOffset": 0,
+   "ramp": null
+  },
+  {
+   "id": "shot_7msnrp5yxc",
+   "name": "Over Theo's shoulder on Maya",
+   "start": 7,
+   "end": 11,
+   "cut": true,
+   "preset": "over-the-shoulder",
+   "track": "maya",
+   "follow": null,
+   "speed": [
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     1
+    ]
+   ],
+   "sceneOffset": 0,
+   "ramp": null,
+   "aim": 1.58
+  },
+  {
+   "id": "shot_7msnruaj3d",
+   "name": "Over Maya's shoulder on Theo",
+   "start": 11,
+   "end": 15,
+   "cut": true,
+   "preset": "over-the-shoulder",
+   "track": "theo",
+   "follow": null,
+   "speed": [
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     1
+    ]
+   ],
+   "sceneOffset": 0,
+   "ramp": null,
+   "aim": 1.58
+  },
+  {
+   "id": "shot_7msnrhicwe",
+   "name": "Close-up on Maya",
+   "start": 15,
+   "end": 19,
+   "cut": true,
+   "preset": "close-up",
+   "track": "maya",
+   "follow": null,
+   "speed": [
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     1
+    ]
+   ],
+   "sceneOffset": 0,
+   "ramp": null,
+   "aim": 2.0161290322580645
+  }
+ ],
+ "notes": [
+  {
+   "id": "note_7msnrgtolh",
+   "t0": 0,
+   "t1": 3.5,
+   "what": "A quiet cafe in the late afternoon; Maya and Theo sit across a small table.",
+   "fix": ""
+  },
+  {
+   "id": "note_7msnstg8rk",
+   "t0": 3.5,
+   "t1": 7,
+   "what": "Theo slides an envelope across the table. Theo says, in a low calm voice: \"It's everything you asked for.\"",
+   "fix": ""
+  },
+  {
+   "id": "note_7msnsuu82n",
+   "t0": 7,
+   "t1": 11,
+   "what": "Maya looks at the envelope, then up at him, not touching it.",
+   "fix": ""
+  },
+  {
+   "id": "note_7msnsrkssq",
+   "t0": 11,
+   "t1": 15,
+   "what": "Theo leans back and waits, a faint smile.",
+   "fix": ""
+  },
+  {
+   "id": "note_7msns3bmct",
+   "t0": 15,
+   "t1": 19,
+   "what": "Maya says, in a quiet American accent: \"Then why does it feel like a trap?\" Hold on her face as the room goes silent.",
+   "fix": "Static, no camera movement beyond a slow drift."
+  }
+ ],
+ "reference": {
+  "name": "",
+  "duration": 0,
+  "beats": [
+   3.5,
+   7,
+   11,
+   15
+  ]
+ }
+}

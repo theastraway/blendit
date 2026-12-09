@@ -1,0 +1,923 @@
+{
+ "version": 1,
+ "app": "mind-previs",
+ "name": "snowy-pass",
+ "title": "Snowy Pass",
+ "fps": 24,
+ "duration": 19.5,
+ "aspect": "16:9",
+ "world": {
+  "ground": "snow",
+  "size": 400,
+  "fog": 0
+ },
+ "style": "Photoreal, cinematic, cold blue dawn light over a high mountain pass, snow dust in the air, 35mm film grain.",
+ "sound": "Two engines screaming over gravel and snow, tyres crunching, wind gusts, no music, all continuing to the very last frame",
+ "look": "grey",
+ "dof": {
+  "enabled": false,
+  "fstop": 2.8
+ },
+ "objects": [
+  {
+   "id": "rally",
+   "type": "car",
+   "name": "Rally car",
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "autoHeading": true,
+   "keys": [
+    {
+     "s": 0,
+     "pos": [
+      -70,
+      0,
+      -6
+     ],
+     "rotY": 0,
+     "pose": "auto"
+    },
+    {
+     "s": 3,
+     "pos": [
+      -45,
+      0,
+      -10
+     ],
+     "rotY": 0,
+     "pose": "auto"
+    },
+    {
+     "s": 6,
+     "pos": [
+      -20,
+      0,
+      -4
+     ],
+     "rotY": 0,
+     "pose": "auto"
+    },
+    {
+     "s": 9,
+     "pos": [
+      0,
+      0,
+      6
+     ],
+     "rotY": 0,
+     "pose": "auto"
+    },
+    {
+     "s": 12,
+     "pos": [
+      22,
+      0,
+      10
+     ],
+     "rotY": 0,
+     "pose": "auto"
+    },
+    {
+     "s": 15,
+     "pos": [
+      45,
+      0,
+      4
+     ],
+     "rotY": 0,
+     "pose": "auto"
+    },
+    {
+     "s": 18,
+     "pos": [
+      70,
+      0,
+      -6
+     ],
+     "rotY": 0,
+     "pose": "auto"
+    },
+    {
+     "s": 21,
+     "pos": [
+      95,
+      0,
+      -10
+     ],
+     "rotY": 0,
+     "pose": "auto"
+    }
+   ],
+   "desc": "a red 90s rally hatchback with roof lights"
+  },
+  {
+   "id": "chaser",
+   "type": "car",
+   "name": "Chase SUV",
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "autoHeading": true,
+   "keys": [
+    {
+     "s": 0,
+     "pos": [
+      -92,
+      0,
+      -2
+     ],
+     "rotY": 0,
+     "pose": "auto"
+    },
+    {
+     "s": 3,
+     "pos": [
+      -67,
+      0,
+      -7
+     ],
+     "rotY": 0,
+     "pose": "auto"
+    },
+    {
+     "s": 6,
+     "pos": [
+      -42,
+      0,
+      -9
+     ],
+     "rotY": 0,
+     "pose": "auto"
+    },
+    {
+     "s": 9,
+     "pos": [
+      -20,
+      0,
+      -3
+     ],
+     "rotY": 0,
+     "pose": "auto"
+    },
+    {
+     "s": 12,
+     "pos": [
+      2,
+      0,
+      7
+     ],
+     "rotY": 0,
+     "pose": "auto"
+    },
+    {
+     "s": 15,
+     "pos": [
+      25,
+      0,
+      10
+     ],
+     "rotY": 0,
+     "pose": "auto"
+    },
+    {
+     "s": 18,
+     "pos": [
+      48,
+      0,
+      3
+     ],
+     "rotY": 0,
+     "pose": "auto"
+    },
+    {
+     "s": 21,
+     "pos": [
+      72,
+      0,
+      -6
+     ],
+     "rotY": 0,
+     "pose": "auto"
+    }
+   ],
+   "desc": "a black armoured SUV"
+  },
+  {
+   "id": "tree_7mslbovev3",
+   "type": "tree",
+   "name": "Tree",
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "autoHeading": false,
+   "keys": [
+    {
+     "s": 0,
+     "pos": [
+      -50,
+      0,
+      4
+     ],
+     "rotY": 0,
+     "pose": "auto"
+    }
+   ]
+  },
+  {
+   "id": "tree_7mslb0c144",
+   "type": "tree",
+   "name": "Tree",
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "autoHeading": false,
+   "keys": [
+    {
+     "s": 0,
+     "pos": [
+      -38,
+      0,
+      -20
+     ],
+     "rotY": 0,
+     "pose": "auto"
+    }
+   ]
+  },
+  {
+   "id": "tree_7mslbudwk5",
+   "type": "tree",
+   "name": "Tree",
+   "scale": [
+    1.3,
+    1.3,
+    1.3
+   ],
+   "autoHeading": false,
+   "keys": [
+    {
+     "s": 0,
+     "pos": [
+      -28,
+      0,
+      6
+     ],
+     "rotY": 0,
+     "pose": "auto"
+    }
+   ]
+  },
+  {
+   "id": "tree_7mslb2iz26",
+   "type": "tree",
+   "name": "Tree",
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "autoHeading": false,
+   "keys": [
+    {
+     "s": 0,
+     "pos": [
+      -6,
+      0,
+      -9
+     ],
+     "rotY": 0,
+     "pose": "auto"
+    }
+   ]
+  },
+  {
+   "id": "tree_7mslbb15b7",
+   "type": "tree",
+   "name": "Tree",
+   "scale": [
+    0.8,
+    0.8,
+    0.8
+   ],
+   "autoHeading": false,
+   "keys": [
+    {
+     "s": 0,
+     "pos": [
+      -4,
+      0,
+      -12
+     ],
+     "rotY": 0,
+     "pose": "auto"
+    }
+   ]
+  },
+  {
+   "id": "tree_7mslbvt9h8",
+   "type": "tree",
+   "name": "Tree",
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "autoHeading": false,
+   "keys": [
+    {
+     "s": 0,
+     "pos": [
+      12,
+      0,
+      18
+     ],
+     "rotY": 0,
+     "pose": "auto"
+    }
+   ]
+  },
+  {
+   "id": "tree_7mslbms5h9",
+   "type": "tree",
+   "name": "Tree",
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "autoHeading": false,
+   "keys": [
+    {
+     "s": 0,
+     "pos": [
+      30,
+      0,
+      0
+     ],
+     "rotY": 0,
+     "pose": "auto"
+    }
+   ]
+  },
+  {
+   "id": "tree_7mslbx21ia",
+   "type": "tree",
+   "name": "Tree",
+   "scale": [
+    1.4,
+    1.4,
+    1.4
+   ],
+   "autoHeading": false,
+   "keys": [
+    {
+     "s": 0,
+     "pos": [
+      36,
+      0,
+      20
+     ],
+     "rotY": 0,
+     "pose": "auto"
+    }
+   ]
+  },
+  {
+   "id": "rock_7mslb2ni9b",
+   "type": "rock",
+   "name": "Rock",
+   "scale": [
+    1.6,
+    1.6,
+    1.6
+   ],
+   "autoHeading": false,
+   "keys": [
+    {
+     "s": 0,
+     "pos": [
+      8,
+      0,
+      0
+     ],
+     "rotY": 0,
+     "pose": "auto"
+    }
+   ]
+  },
+  {
+   "id": "rock_7mslbh1moc",
+   "type": "rock",
+   "name": "Rock",
+   "scale": [
+    2,
+    2,
+    2
+   ],
+   "autoHeading": false,
+   "keys": [
+    {
+     "s": 0,
+     "pos": [
+      55,
+      0,
+      -6
+     ],
+     "rotY": 0,
+     "pose": "auto"
+    }
+   ]
+  },
+  {
+   "id": "tree_7mslb2jx5d",
+   "type": "tree",
+   "name": "Tree",
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "autoHeading": false,
+   "keys": [
+    {
+     "s": 0,
+     "pos": [
+      62,
+      0,
+      8
+     ],
+     "rotY": 0,
+     "pose": "auto"
+    }
+   ]
+  },
+  {
+   "id": "tree_7mslbt0wae",
+   "type": "tree",
+   "name": "Tree",
+   "scale": [
+    1.2,
+    1.2,
+    1.2
+   ],
+   "autoHeading": false,
+   "keys": [
+    {
+     "s": 0,
+     "pos": [
+      80,
+      0,
+      -16
+     ],
+     "rotY": 0,
+     "pose": "auto"
+    }
+   ]
+  },
+  {
+   "id": "tower_7mslbsoi7f",
+   "type": "tower",
+   "name": "Mountain ridge",
+   "scale": [
+    6,
+    1.5,
+    4
+   ],
+   "autoHeading": false,
+   "keys": [
+    {
+     "s": 0,
+     "pos": [
+      10,
+      0,
+      -160
+     ],
+     "rotY": 0,
+     "pose": "auto"
+    }
+   ]
+  }
+ ],
+ "camera": {
+  "keys": [
+   {
+    "id": "ck_7mslcg61fl",
+    "t": 0,
+    "pos": [
+     -20,
+     14,
+     30
+    ],
+    "pan": 138.21006046817703,
+    "tilt": -20.107785948126764,
+    "roll": 0,
+    "lens": 24,
+    "focus": 38.39583310725266,
+    "ease": "smooth"
+   },
+   {
+    "id": "ck_7mslcysxxm",
+    "t": 3.49,
+    "pos": [
+     -17,
+     12,
+     26
+    ],
+    "pan": 115.67922004188215,
+    "tilt": -19.82629999186346,
+    "roll": 0,
+    "lens": 24,
+    "focus": 33.02181097396083,
+    "ease": "ease"
+   },
+   {
+    "id": "ck_7mslc7olao",
+    "t": 3.5,
+    "pos": [
+     1.65,
+     0.6,
+     -1.8
+    ],
+    "pan": -55.08185285061373,
+    "tilt": 4.6824168622696405,
+    "roll": 0,
+    "lens": 30,
+    "focus": 2.4500000000000006,
+    "ease": "smooth"
+   },
+   {
+    "id": "ck_7mslcypeep",
+    "t": 7.49,
+    "pos": [
+     1.65,
+     0.6,
+     1
+    ],
+    "pan": 0.7587914229392932,
+    "tilt": 5.918162764125264,
+    "roll": 0,
+    "lens": 30,
+    "focus": 1.939716474127082,
+    "ease": "smooth"
+   },
+   {
+    "id": "ck_7msldw44ir",
+    "t": 7.5,
+    "pos": [
+     0,
+     35,
+     -12
+    ],
+    "pan": -106.72724157220851,
+    "tilt": -70.66519146217358,
+    "roll": 0,
+    "lens": 16,
+    "focus": 36.244171945293495,
+    "ease": "smooth"
+   },
+   {
+    "id": "ck_7msld4ho4s",
+    "t": 9.4195,
+    "pos": [
+     0,
+     9,
+     -6
+    ],
+    "pan": -114.05840470773907,
+    "tilt": -53.80679269443531,
+    "roll": 0,
+    "lens": 18,
+    "focus": 10.16070863670443,
+    "ease": "smooth"
+   },
+   {
+    "id": "ck_7msld05h0t",
+    "t": 10.99,
+    "pos": [
+     0,
+     1.6,
+     -4.5
+    ],
+    "pan": -115.91370724966124,
+    "tilt": -10.08059798754232,
+    "roll": 0,
+    "lens": 24,
+    "focus": 4.570557952810576,
+    "ease": "ease"
+   },
+   {
+    "id": "ck_7msld3hoav",
+    "t": 11,
+    "pos": [
+     -3.2,
+     1.4,
+     1.9594348786357652e-16
+    ],
+    "pan": 172.3512973782378,
+    "tilt": -10.61965527615513,
+    "roll": 0,
+    "lens": 32,
+    "focus": 3.255764119219942,
+    "ease": "ease"
+   },
+   {
+    "id": "ck_7msldomqqw",
+    "t": 11.9975,
+    "pos": [
+     -2.262741699796952,
+     1.4,
+     2.2627416997969525
+    ],
+    "pan": 129.77483268851014,
+    "tilt": -10.619655276155125,
+    "roll": 0,
+    "lens": 32,
+    "focus": 3.2557641192199434,
+    "ease": "smooth"
+   },
+   {
+    "id": "ck_7msldelr9x",
+    "t": 12.995000000000001,
+    "pos": [
+     0,
+     1.4,
+     3.2
+    ],
+    "pan": 85.15344051041522,
+    "tilt": -10.61965527615513,
+    "roll": 0,
+    "lens": 32,
+    "focus": 3.2557641192199416,
+    "ease": "smooth"
+   },
+   {
+    "id": "ck_7msld7hkvy",
+    "t": 13.9925,
+    "pos": [
+     2.262741699796952,
+     1.4,
+     2.2627416997969525
+    ],
+    "pan": 40.53743808960416,
+    "tilt": -10.619655276155145,
+    "roll": 0,
+    "lens": 32,
+    "focus": 3.2557641192199385,
+    "ease": "smooth"
+   },
+   {
+    "id": "ck_7msld91waz",
+    "t": 14.99,
+    "pos": [
+     3.2,
+     1.4,
+     1.9594348786357652e-16
+    ],
+    "pan": -1.8198033988648483,
+    "tilt": -10.61965527615513,
+    "roll": 0,
+    "lens": 32,
+    "focus": 3.2557641192199407,
+    "ease": "ease"
+   },
+   {
+    "id": "ck_7msldk92d11",
+    "t": 15,
+    "pos": [
+     0,
+     1.7,
+     -3.2
+    ],
+    "pan": -91.71495327471273,
+    "tilt": -15.708637829015744,
+    "roll": 0,
+    "lens": 35,
+    "focus": 3.324154027718932,
+    "ease": "smooth"
+   },
+   {
+    "id": "ck_7msldm1cc12",
+    "t": 17.0205,
+    "pos": [
+     0,
+     1.8,
+     -3.6
+    ],
+    "pan": -72.90354573243093,
+    "tilt": -15.524110996754263,
+    "roll": 0,
+    "lens": 35,
+    "focus": 3.736308338453879,
+    "ease": "smooth"
+   },
+   {
+    "id": "ck_7msld2bxw13",
+    "t": 19.49,
+    "pos": [
+     0,
+     9,
+     -14
+    ],
+    "pan": -66.06933728368666,
+    "tilt": -30.358115458766633,
+    "roll": 0,
+    "lens": 24,
+    "focus": 16.22467256988565,
+    "ease": "ease"
+   }
+  ]
+ },
+ "shots": [
+  {
+   "id": "shot_7mslb0vecg",
+   "name": "Establishing the pass",
+   "start": 0,
+   "end": 3.5,
+   "cut": true,
+   "preset": "establishing",
+   "track": "rally",
+   "follow": {
+    "id": "rally",
+    "mode": "heading"
+   },
+   "speed": [
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     1
+    ]
+   ],
+   "sceneOffset": 0,
+   "ramp": null,
+   "aim": 0.5
+  },
+  {
+   "id": "shot_7mslby1klh",
+   "name": "Wheel-level chase",
+   "start": 3.5,
+   "end": 7.5,
+   "cut": true,
+   "preset": "wheel-level-chase",
+   "track": "rally",
+   "follow": {
+    "id": "rally",
+    "mode": "heading"
+   },
+   "speed": [
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     1
+    ]
+   ],
+   "sceneOffset": 0,
+   "ramp": null,
+   "aim": 0.7
+  },
+  {
+   "id": "shot_7mslbftd6i",
+   "name": "Dive onto the chaser",
+   "start": 7.5,
+   "end": 11,
+   "cut": true,
+   "preset": "dive",
+   "track": "chaser",
+   "follow": {
+    "id": "chaser",
+    "mode": "heading"
+   },
+   "speed": [
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     1
+    ]
+   ],
+   "sceneOffset": 0,
+   "ramp": null
+  },
+  {
+   "id": "shot_7mslbhpxgj",
+   "name": "Bullet time at the rock",
+   "start": 11,
+   "end": 15,
+   "cut": true,
+   "preset": "bullet-time",
+   "track": "rally",
+   "follow": {
+    "id": "rally",
+    "mode": "heading"
+   },
+   "speed": [
+    [
+     0,
+     1
+    ],
+    [
+     0.12,
+     0.04
+    ],
+    [
+     0.88,
+     0.04
+    ],
+    [
+     1,
+     1
+    ]
+   ],
+   "sceneOffset": 0,
+   "ramp": null
+  },
+  {
+   "id": "shot_7mslb26ouk",
+   "name": "Follow and reveal the valley",
+   "start": 15,
+   "end": 19.5,
+   "cut": true,
+   "preset": "follow-and-reveal",
+   "track": "rally",
+   "follow": {
+    "id": "rally",
+    "mode": "heading"
+   },
+   "speed": [
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     1
+    ]
+   ],
+   "sceneOffset": 0,
+   "ramp": null
+  }
+ ],
+ "notes": [
+  {
+   "id": "note_7mslc9zqvn",
+   "t0": 0,
+   "t1": 3.5,
+   "what": "A red rally car drifts out of a hairpin on a snowy mountain pass at dawn, a black SUV a few lengths behind.",
+   "fix": ""
+  },
+  {
+   "id": "note_7mslcb15qq",
+   "t0": 3.5,
+   "t1": 7.5,
+   "what": "Snow sprays off the front tyre as the rally car fishtails; the SUV's headlights fill the rear window.",
+   "fix": "Keep the camera locked to the side of the car, it never drops behind."
+  },
+  {
+   "id": "note_7msldl1yxu",
+   "t0": 7.5,
+   "t1": 11,
+   "what": "The SUV rams the rally car's rear bumper, both cars twitch sideways.",
+   "fix": ""
+  },
+  {
+   "id": "note_7msldc2yw10",
+   "t0": 11,
+   "t1": 15,
+   "what": "The rally car clips the rock and flies for a moment, snow hanging in the air in slow motion.",
+   "fix": ""
+  },
+  {
+   "id": "note_7mslddtts14",
+   "t0": 15,
+   "t1": 19.5,
+   "what": "The rally car lands and races on, the camera rising to reveal the whole valley and the SUV spinning out behind. The car disappears over the crest; hold on the valley.",
+   "fix": ""
+  }
+ ],
+ "reference": {
+  "name": "",
+  "duration": 0,
+  "beats": [
+   3.5,
+   7.5,
+   11,
+   15
+  ]
+ }
+}

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MIND Previs</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Ccircle cx='8' cy='8' r='3' fill='%23e10600'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <div id="app">
+    <header id="top">
+      <div class="brand"><span class="dot"></span>MIND <b>Previs</b></div>
+      <input id="projName" class="projname" spellcheck="false" title="Project name" />
+      <div class="grp">
+        <button id="bUndo" title="Undo (Ctrl+Z)">Undo</button>
+        <button id="bRedo" title="Redo (Ctrl+Shift+Z)">Redo</button>
+      </div>
+      <div class="grp" id="looks">
+        <button data-look="grey" title="Grey blockout (1)">Grey</button>
+        <button data-look="sketch" title="Sketch outline (2)">Sketch</button>
+        <button data-look="depth" title="Depth mask (3)">Depth</button>
+      </div>
+      <label class="chk" title="Depth of field in the shot view"><input type="checkbox" id="dofOn" /> DOF</label>
+      <div class="spacer"></div>
+      <div class="grp">
+        <button id="bOpen">Open</button>
+        <button id="bSave" title="Save to projects/ (Ctrl+S)">Save</button>
+        <div class="menu">
+          <button id="bExport">Export ▾</button>
+          <div class="menu-list" id="exportMenu">
+            <button data-exp="sheet">Shot sheet (JSON)</button>
+            <button data-exp="prompt">Timed prompt (.txt)</button>
+            <button data-exp="frames">12 key frames (PNG sheet)</button>
+            <button data-exp="mp4">Blockout video (MP4)</button>
+            <button data-exp="blender">Blender scene (.py)</button>
+            <button data-exp="project">Project file (.json)</button>
+          </div>
+        </div>
+        <button id="bGenerate" class="accent">Generate…</button>
+        <button id="bHelp" title="Shortcuts (?)">?</button>
+      </div>
+    </header>
+
+    <aside id="left">
+      <section>
+        <h3>Add</h3>
+        <div id="palette" class="palette"></div>
+      </section>
+      <section class="grow">
+        <h3>Scene</h3>
+        <div id="outliner" class="outliner"></div>
+      </section>
+      <section>
+        <h3>World</h3>
+        <div id="worldPanel"></div>
+      </section>
+    </aside>
+
+    <main id="views">
+      <div class="view" id="vOrbit"><div class="vlabel">3D <span class="hint">drag: orbit · right-drag: pan · wheel: zoom · W/E/R gizmo</span></div></div>
+      <div class="view" id="vShot"><div class="vlabel">Shot camera <span id="shotInfo" class="hint"></span></div><div id="shotFrame"></div></div>
+      <div class="view" id="vPlan"><div class="vlabel">Plan (top) <span class="hint">drag keys · wheel: zoom · right-drag: pan</span></div><canvas id="plan"></canvas></div>
+    </main>
+
+    <aside id="right">
+      <nav class="tabs" id="tabs">
+        <button data-tab="inspect" class="on">Inspect</button>
+        <button data-tab="templates">Templates</button>
+        <button data-tab="notes">Notes</button>
+        <button data-tab="prompt">Prompt</button>
+      </nav>
+      <div class="tabbody" id="tab-inspect"></div>
+      <div class="tabbody" id="tab-templates" hidden></div>
+      <div class="tabbody" id="tab-notes" hidden></div>
+      <div class="tabbody" id="tab-prompt" hidden></div>
+    </aside>
+
+    <footer id="bottom">
+      <div class="transport">
+        <button id="bStart" title="Go to start (Home)">|◀</button>
+        <button id="bPlay" title="Play / pause (Space)">▶</button>
+        <span id="tc" class="tc">0.00 s</span>
+        <button id="bKey" title="Add camera key at playhead (K)">+ Key</button>
+        <button id="bSplit" title="Split shot at playhead (S)">Split</button>
+        <button id="bCut" title="Toggle hard cut at the shot start (C)">Cut</button>
+        <button id="bBeat" title="Add a beat marker at the playhead (B)">Beat</button>
+        <label class="chk"><input type="checkbox" id="loopOn" checked /> Loop</label>
+        <span class="spacer"></span>
+        <label>Length <input id="durIn" type="number" min="2" max="60" step="0.5" class="num" /> s</label>
+        <button id="bRef" title="Import a reference video for duration and beats">Reference video…</button>
+        <input type="file" id="refFile" accept="video/*" hidden />
+      </div>
+      <canvas id="timeline"></canvas>
+      <video id="refVideo" muted playsinline hidden></video>
+    </footer>
+  </div>
+
+  <div id="modal" hidden><div class="card" id="modalCard"></div></div>
+  <div id="toast"></div>
+  <script type="module" src="/src/editor/main.js"></script>
+</body>
+</html>
