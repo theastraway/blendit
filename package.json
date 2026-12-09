@@ -1,7 +1,7 @@
 {
-  "name": "mind-previs",
+  "name": "blendit",
   "version": "0.1.0",
-  "description": "MIND Previs: a free, open-source 3D camera blockout and previz editor for AI video.",
+  "description": "BlendIt: a free, open-source 3D camera blockout and previz editor for AI video.",
   "license": "Apache-2.0",
   "type": "module",
   "private": true,
@@ -14,8 +14,8 @@
     "dev": "node server/helper.mjs --dev",
     "build": "vite build",
     "test": "node tools/test.mjs",
-    "previs": "node tools/previs.mjs",
-    "examples": "node tools/previs.mjs build examples/snowy-pass.sheet.json --out examples/snowy-pass && node tools/previs.mjs build examples/rooftop-runner.sheet.json --out examples/rooftop-runner && node tools/previs.mjs build examples/two-person-dialogue.sheet.json --out examples/two-person-dialogue"
+    "blendit": "node tools/blendit.mjs",
+    "examples": "node tools/blendit.mjs build examples/snowy-pass.sheet.json --out examples/snowy-pass && node tools/blendit.mjs build examples/rooftop-runner.sheet.json --out examples/rooftop-runner && node tools/blendit.mjs build examples/two-person-dialogue.sheet.json --out examples/two-person-dialogue"
   },
   "dependencies": {
     "puppeteer-core": "^23.0.0",

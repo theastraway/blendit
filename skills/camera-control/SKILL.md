@@ -1,15 +1,15 @@
 ---
 name: camera-control
-description: Plan, review and fix camera blocking for AI video with MIND Previs. Use when someone wants a shot list turned into a 3D blockout, a camera move fixed, "what happens" notes written, a timed video prompt built, pacing checked, or a blockout MP4 / key-frame sheet rendered for an AI video model.
+description: Plan, review and fix camera blocking for AI video with BlendIt. Use when someone wants a shot list turned into a 3D blockout, a camera move fixed, "what happens" notes written, a timed video prompt built, pacing checked, or a blockout MP4 / key-frame sheet rendered for an AI video model.
 ---
 
-# Camera control with MIND Previs
+# Camera control with BlendIt
 
-MIND Previs turns a shot list into a grey-box 3D scene with real camera paths, then exports what an AI video model needs: a timed prompt, a shot sheet, a key-frame contact sheet and a blockout MP4 to use as a reference video.
+BlendIt turns a shot list into a grey-box 3D scene with real camera paths, then exports what an AI video model needs: a timed prompt, a shot sheet, a key-frame contact sheet and a blockout MP4 to use as a reference video.
 
 Everything runs locally. Nothing in this skill spends money. The only paid step is the Generate hook, and it is off unless the user turns it on themselves (see "Paid generation" below).
 
-Repo root below is wherever MIND Previs is checked out (for example `~/code/mind-previs`). Run commands from there.
+Repo root below is wherever BlendIt is checked out (for example `~/code/blendit`). Run commands from there.
 
 ## 1. Start from a story sheet
 
@@ -40,7 +40,7 @@ Write a story sheet: one small JSON file, one line per shot. Copy the shape of `
 Build it:
 
 ```bash
-node tools/previs.mjs build my-story.sheet.json        # writes projects/<name>/project.json, prompt.txt, sheet.json
+node tools/blendit.mjs build my-story.sheet.json        # writes projects/<name>/project.json, prompt.txt, sheet.json
 ```
 
 The build prints a conflict and pacing check. Fix every ERROR before going on.
@@ -50,7 +50,7 @@ The build prints a conflict and pacing check. Fix every ERROR before going on.
 List the templates and speed ramps:
 
 ```bash
-node tools/previs.mjs presets
+node tools/blendit.mjs presets
 ```
 
 26 camera templates (bullet-time, vertigo, threading-the-needle, dive, whip-pan, gods-eye-to-hero, wheel-level-chase, hero-arc, follow-and-reveal, barrel-roll, crash-zoom, breaking-the-surface, push-in, orbit-360, crane-up, drone-flyover, establishing, over-the-shoulder, pov, two-shot, close-up, high-angle, low-hero, dutch, tilt-up-reveal, pull-back-reveal) and 9 speed ramps (real-time, slow-motion, slow-mo-hit, ramp-in, hang-time, freeze-frame, speed-burst, ease-to-stop, fast-forward).
@@ -58,7 +58,7 @@ node tools/previs.mjs presets
 Change one shot in an existing project:
 
 ```bash
-node tools/previs.mjs apply projects/rooftop-runner/project.json --shot 4 --preset hero-arc --subject runner --speed hang-time
+node tools/blendit.mjs apply projects/rooftop-runner/project.json --shot 4 --preset hero-arc --subject runner --speed hang-time
 ```
 
 It prints the new one-line camera description so you can check it reads right.
@@ -71,10 +71,10 @@ Rules of thumb:
 ## 3. Review the shots
 
 ```bash
-node tools/previs.mjs describe projects/<name>/project.json    # one camera sentence per shot
-node tools/previs.mjs check    projects/<name>/project.json    # conflicts + pacing, exit 1 on errors
-node tools/previs.mjs render   projects/<name>/project.json --frames --out /tmp/frames.png   # 12 key frames
-node tools/previs.mjs render   projects/<name>/project.json --stills --out /tmp/stills.png   # one still per shot, mid-shot
+node tools/blendit.mjs describe projects/<name>/project.json    # one camera sentence per shot
+node tools/blendit.mjs check    projects/<name>/project.json    # conflicts + pacing, exit 1 on errors
+node tools/blendit.mjs render   projects/<name>/project.json --frames --out /tmp/frames.png   # 12 key frames
+node tools/blendit.mjs render   projects/<name>/project.json --stills --out /tmp/stills.png   # one still per shot, mid-shot
 ```
 
 `check` also tests every shot at its middle: it warns when the subject is hidden (and names the blocker), out of frame, or under 3% of the frame. Fix every such warning.
@@ -97,7 +97,7 @@ Every shot should carry two notes, which go straight into the timed prompt:
 Add or change a note over any time range:
 
 ```bash
-node tools/previs.mjs note projects/<name>/project.json --from 4 --to 9 --what "The SUV rams the rally car." --fix "No camera shake before the hit."
+node tools/blendit.mjs note projects/<name>/project.json --from 4 --to 9 --what "The SUV rams the rally car." --fix "No camera shake before the hit."
 ```
 
 The auto camera description (lens, height, size, move, focus) is written for you; only write what the picture cannot say.
@@ -117,10 +117,10 @@ npm start          # then open http://127.0.0.1:5830
 ## 6. Preview the prompt and export
 
 ```bash
-node tools/previs.mjs prompt projects/<name>/project.json      # timed prompt, HappyWan style
-node tools/previs.mjs sheet  projects/<name>/project.json      # full shot sheet JSON
-node tools/previs.mjs render projects/<name>/project.json --out projects/<name>/blockout.mp4 --width 1280 [--look grey|sketch|depth]
-node tools/previs.mjs blender projects/<name>/project.json --blend projects/<name>/scene.blend
+node tools/blendit.mjs prompt projects/<name>/project.json      # timed prompt, HappyWan style
+node tools/blendit.mjs sheet  projects/<name>/project.json      # full shot sheet JSON
+node tools/blendit.mjs render projects/<name>/project.json --out projects/<name>/blockout.mp4 --width 1280 [--look grey|sketch|depth]
+node tools/blendit.mjs blender projects/<name>/project.json --blend projects/<name>/scene.blend
 ```
 
 Before handing the prompt over, read it once end to end and check:
@@ -132,11 +132,11 @@ Before handing the prompt over, read it once end to end and check:
 
 The editor's Generate button can send the blockout and prompt to Kie.ai HappyWan. It never sends unless the user has done both of these themselves:
 
-1. Put a key in env `KIE_API_KEY`, or in the macOS Keychain: `security add-generic-password -s mind-previs-kie -a kie -w`.
-2. Started the helper with `MIND_PREVIS_SEND=1 npm start`.
+1. Put a key in env `KIE_API_KEY`, or in the macOS Keychain: `security add-generic-password -s blendit-kie -a kie -w`.
+2. Started the helper with `BLENDIT_SEND=1 npm start`.
 
-Without both, Generate only shows the cost estimate and the exact request (a dry run). As an agent: never set `MIND_PREVIS_SEND=1`, never call the generate endpoint with dry run off, and never print the key. Use the cost command to answer price questions:
+Without both, Generate only shows the cost estimate and the exact request (a dry run). As an agent: never set `BLENDIT_SEND=1`, never call the generate endpoint with dry run off, and never print the key. Use the cost command to answer price questions:
 
 ```bash
-node tools/previs.mjs cost 15 --res 720P [--prime] [--ref 15]
+node tools/blendit.mjs cost 15 --res 720P [--prime] [--ref 15]
 ```

@@ -25,8 +25,8 @@ page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 try {
   await page.goto(`${URL0}/?example=snowy-pass&nostart=1`, { waitUntil: 'load' });
-  await page.waitForFunction('window.__previsReady === true', { timeout: 30000 });
-  await page.evaluate(() => { window.__previsApi.setTime(5.2); });
+  await page.waitForFunction('window.__blenditReady === true', { timeout: 30000 });
+  await page.evaluate(() => { window.__blenditApi.setTime(5.2); });
   await new Promise((r) => setTimeout(r, 1200));
 
   // 1) 3D view renders: sample pixels from the orbit canvas
@@ -43,9 +43,9 @@ try {
   // 2) template applies
   const tpl = await page.evaluate(() => {
     const a = window.__app; const before = JSON.stringify(a.p.camera.keys.filter((k) => k.t >= a.p.shots[1].start && k.t < a.p.shots[1].end));
-    window.__previsApi.applyCameraPreset(1, 'hero-arc');
+    window.__blenditApi.applyCameraPreset(1, 'hero-arc');
     const sh = a.p.shots[1]; const after = a.p.camera.keys.filter((k) => k.t >= sh.start && k.t < sh.end);
-    window.__previsApi.select({ kind: 'shot', id: sh.id }); window.__previsApi.showTab('templates'); window.__previsApi.setTime(sh.start + (sh.end - sh.start) * 0.6);
+    window.__blenditApi.select({ kind: 'shot', id: sh.id }); window.__blenditApi.showTab('templates'); window.__blenditApi.setTime(sh.start + (sh.end - sh.start) * 0.6);
     return { preset: sh.preset, keys: after.length, changed: before !== JSON.stringify(after) };
   });
   ok('Template applies (hero arc on shot 2)', tpl.preset === 'hero-arc' && tpl.keys >= 2 && tpl.changed, `${tpl.keys} keys`);
@@ -53,7 +53,7 @@ try {
   await page.screenshot({ path: path.join(SCREENS, '02-templates-hero-arc.png') });
 
   // 3) shot sheet export (and prompt)
-  const sheet = await page.evaluate(async () => { const s = window.__previsApi.exportSheet(); await window.__previsApi.doExport('sheet'); await window.__previsApi.doExport('prompt'); return { shots: s.shots.length, first: s.shots[1]?.camera, prompt: window.__previsApi.buildPrompt().slice(0, 400) }; });
+  const sheet = await page.evaluate(async () => { const s = window.__blenditApi.exportSheet(); await window.__blenditApi.doExport('sheet'); await window.__blenditApi.doExport('prompt'); return { shots: s.shots.length, first: s.shots[1]?.camera, prompt: window.__blenditApi.buildPrompt().slice(0, 400) }; });
   const name = await page.evaluate(() => window.__app.p.name);
   const sheetFile = path.join(ROOT, 'projects', name, 'sheet.json');
   const onDisk = fs.existsSync(sheetFile) && JSON.parse(fs.readFileSync(sheetFile, 'utf8')).shots.length === sheet.shots;
@@ -61,21 +61,21 @@ try {
   console.log(`      shot 2: ${sheet.first}`);
 
   // prompt tab screenshot with the depth look in the shot view
-  await page.evaluate(() => { window.__previsApi.showTab('prompt'); window.__previsApi.setLook('sketch'); });
+  await page.evaluate(() => { window.__blenditApi.showTab('prompt'); window.__blenditApi.setLook('sketch'); });
   await new Promise((r) => setTimeout(r, 800));
   await page.screenshot({ path: path.join(SCREENS, '03-prompt-and-checks-sketch-look.png') });
 
   // 4) frames sheet
-  const fr = await page.evaluate(async () => { window.__previsApi.setLook('grey'); await window.__previsApi.doExport('frames'); return true; });
+  const fr = await page.evaluate(async () => { window.__blenditApi.setLook('grey'); await window.__blenditApi.doExport('frames'); return true; });
   const framesFile = path.join(ROOT, 'projects', name, 'frames.png');
   ok('12-frame contact sheet exports', fr && fs.existsSync(framesFile) && fs.statSync(framesFile).size > 50000, framesFile);
 
   // 5) MP4 via the browser + helper
-  const mp4 = await page.evaluate(async () => { const r = await window.__previsApi.renderMp4({ width: 640 }); window.__previsApi.closeModal(); return r; });
+  const mp4 = await page.evaluate(async () => { const r = await window.__blenditApi.renderMp4({ width: 640 }); window.__blenditApi.closeModal(); return r; });
   ok('MP4 render (browser frames -> ffmpeg)', !!mp4 && fs.existsSync(mp4.file) && fs.statSync(mp4.file).size > 20000, mp4 && `${mp4.frames} frames, ${mp4.path}`);
 
   // 6) dialogue example in depth look for a 4th screenshot
-  await page.evaluate(async () => { await window.__previsApi.loadExample('two-person-dialogue'); window.__previsApi.setLook('depth'); window.__previsApi.setTime(6); window.__previsApi.showTab('notes'); });
+  await page.evaluate(async () => { await window.__blenditApi.loadExample('two-person-dialogue'); window.__blenditApi.setLook('depth'); window.__blenditApi.setTime(6); window.__blenditApi.showTab('notes'); });
   await new Promise((r) => setTimeout(r, 1000));
   await page.screenshot({ path: path.join(SCREENS, '04-dialogue-depth-look-notes.png') });
   ok('No page errors', errors.length === 0, errors.slice(0, 3).join(' | '));

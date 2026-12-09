@@ -79,7 +79,7 @@ export function bakeForBlender(p, opts = {}) {
 
 export function blenderScript(p, opts = {}) {
   const data = JSON.stringify(bakeForBlender(p, opts));
-  return `# MIND Previs -> Blender scene builder (generated). Apache-2.0.
+  return `# BlendIt -> Blender scene builder (generated). Apache-2.0.
 # Rebuilds the blockout camera (path, lens, focus) and the grey-box objects.
 # Run:  blender -b --python export_scene.py -- /path/to/out.blend
 #  or open Blender, Scripting tab, open this file, Run Script.
@@ -138,7 +138,7 @@ def main():
     out = argv[argv.index('--') + 1] if '--' in argv and len(argv) > argv.index('--') + 1 else None
     bpy.ops.wm.read_homefile(use_empty=True)
     sc = bpy.context.scene
-    sc.name = 'MIND Previs'
+    sc.name = 'BlendIt'
     sc.render.fps = DATA['fps']
     sc.frame_start = 1
     sc.frame_end = DATA['frames']
@@ -172,7 +172,7 @@ def main():
         coll.objects.link(root)
         root.rotation_mode = 'QUATERNION'
         root.scale = tuple(ob['scale'])
-        root['mind_previs_type'] = ob['type']
+        root['blendit_type'] = ob['type']
         for pt in ob['parts']:
             add_part(pt, dark if pt.get('tone') else grey, root, coll)
         for i, fr in enumerate(ob['frames']):
@@ -180,9 +180,9 @@ def main():
             if len(ob['frames']) > 1:
                 root.keyframe_insert('location', frame=i + 1); root.keyframe_insert('rotation_quaternion', frame=i + 1)
     # camera
-    cd = bpy.data.cameras.new('Previs Camera')
+    cd = bpy.data.cameras.new('BlendIt Camera')
     cd.sensor_fit = 'HORIZONTAL'; cd.sensor_width = 36.0; cd.clip_start = 0.05; cd.clip_end = 2000
-    cam = bpy.data.objects.new('Previs Camera', cd); coll.objects.link(cam)
+    cam = bpy.data.objects.new('BlendIt Camera', cd); coll.objects.link(cam)
     cam.rotation_mode = 'QUATERNION'
     cd.dof.use_dof = bool(DATA['dof'].get('enabled'))
     cd.dof.aperture_fstop = float(DATA['dof'].get('fstop', 2.8))
@@ -195,12 +195,12 @@ def main():
     sc.camera = cam
     for m in DATA['markers']:
         mk = sc.timeline_markers.new(m['name'], frame=m['frame']); mk.camera = cam
-    txt = bpy.data.texts.new('previs_prompt.txt'); txt.write(DATA['prompt'])
+    txt = bpy.data.texts.new('blendit_prompt.txt'); txt.write(DATA['prompt'])
     sc.frame_set(1)
     if out:
         bpy.ops.wm.save_as_mainfile(filepath=out)
-        print('MIND Previs: saved', out)
-    print('MIND Previs: built', len(DATA['objects']), 'objects,', DATA['frames'], 'frames')
+        print('BlendIt: saved', out)
+    print('BlendIt: built', len(DATA['objects']), 'objects,', DATA['frames'], 'frames')
 
 main()
 `;

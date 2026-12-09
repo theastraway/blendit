@@ -1,4 +1,4 @@
-// MIND Previs editor: app state, views, panels, shortcuts, exports.
+// BlendIt editor: app state, views, panels, shortcuts, exports.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
@@ -22,7 +22,7 @@ import { subjectVisibility } from '../core/visibility.js';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const r2 = (x) => Math.round(x * 100) / 100;
-const AUTOSAVE = 'mind-previs:autosave';
+const AUTOSAVE = 'blendit:autosave';
 const params = new URLSearchParams(location.search);
 const RENDER_MODE = params.has('render');
 
@@ -693,7 +693,7 @@ async function startScreen() {
   let saved = [];
   if (app.helper) { try { saved = (await api('/api/projects')).projects || []; } catch {} }
   const auto = localStorage.getItem(AUTOSAVE);
-  modal(`<h2><span class="dot"></span>MIND Previs</h2>
+  modal(`<h2><span class="dot"></span>BlendIt</h2>
     <p class="hint">Block out camera moves for AI video. Free, local, no account.</p>
     <div class="starts">${EXAMPLES.map((x) => `<button data-m="ex:${x.id}"><b>${esc(x.title)}</b><span>${esc(x.text)}</span></button>`).join('')}</div>
     <div class="btnrow"><button data-m="blank">Blank project</button>${auto ? '<button data-m="resume">Resume last session</button>' : ''}<button data-m="import">Import story sheet or project…</button></div>
@@ -710,15 +710,15 @@ async function importFile(file) {
   if (!file) return;
   try {
     const j = JSON.parse(await file.text());
-    if (j.app === 'mind-previs' && j.objects) loadProject(j);
+    if (j.app === 'blendit' && j.objects) loadProject(j);
     else if (Array.isArray(j.shots) && j.shots[0] && 'len' in j.shots[0]) { const errs = validateSheet(j); if (errs.length) throw new Error(errs.join('; ')); loadProject(buildFromSheet(j, slug(j.title || file.name))); }
-    else throw new Error('Not a MIND Previs project or story sheet');
+    else throw new Error('Not a BlendIt project or story sheet');
     closeModal(); toast(`Imported ${file.name}`);
   } catch (e) { toast(`Import failed: ${e.message}`); }
 }
 async function saveProject() {
   if (!app.p.name || app.p.name === 'untitled') app.p.name = slug(app.p.title || 'untitled');
-  if (!app.helper) { download(`${app.p.name}.previs.json`, JSON.stringify(app.p, null, 1), 'application/json'); return toast('Helper offline: downloaded the project file'); }
+  if (!app.helper) { download(`${app.p.name}.blendit.json`, JSON.stringify(app.p, null, 1), 'application/json'); return toast('Helper offline: downloaded the project file'); }
   try { const r = await api(`/api/projects/${encodeURIComponent(app.p.name)}`, { method: 'PUT', body: JSON.stringify(app.p) }); toast(`Saved to ${r.path}`); } catch (e) { toast(`Save failed: ${e.message}`); }
 }
 
@@ -745,7 +745,7 @@ function contactSheet(look, { stills = false } = {}) {
   const g = out.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, out.width, out.height);
   g.fillStyle = '#e10600'; g.beginPath(); g.arc(pad + 8, 24, 6, 0, Math.PI * 2); g.fill();
   g.fillStyle = '#fff'; g.font = '600 18px -apple-system, Helvetica, Arial, sans-serif'; g.fillText(`${p.title || p.name}  ·  ${fmtS(p.duration)} s  ·  ${p.aspect}`, pad + 22, 30);
-  g.fillStyle = '#888'; g.font = '12px -apple-system, Helvetica, Arial, sans-serif'; g.textAlign = 'right'; g.fillText(stills ? 'MIND Previs · shot camera at the middle of each shot' : 'MIND Previs key frames', out.width - pad, 30); g.textAlign = 'left';
+  g.fillStyle = '#888'; g.font = '12px -apple-system, Helvetica, Arial, sans-serif'; g.textAlign = 'right'; g.fillText(stills ? 'BlendIt · shot camera at the middle of each shot' : 'BlendIt key frames', out.width - pad, 30); g.textAlign = 'left';
   items.forEach(({ t, i }, k) => {
     const { canvas, ev } = frameCanvas(t, fw, look);
     const x = pad + (k % cols) * (fw + pad), y = head + pad + Math.floor(k / cols) * (fh + lab + pad);
@@ -782,7 +782,7 @@ async function doExport(kind) {
   try {
     if (kind === 'sheet') { const s = JSON.stringify(exportSheet(p), null, 1); const r = await saveToHelper('sheet.json', s, 'application/json'); download(`${name}.sheet.json`, s, 'application/json'); toast(r ? `Shot sheet saved to ${r.path}` : 'Shot sheet downloaded'); }
     if (kind === 'prompt') { const s = buildPrompt(p); const r = await saveToHelper('prompt.txt', s, 'text/plain'); download(`${name}.prompt.txt`, s, 'text/plain'); toast(r ? `Prompt saved to ${r.path}` : 'Prompt downloaded'); }
-    if (kind === 'project') download(`${name}.previs.json`, JSON.stringify(p, null, 1), 'application/json');
+    if (kind === 'project') download(`${name}.blendit.json`, JSON.stringify(p, null, 1), 'application/json');
     if (kind === 'blender') { const s = blenderScript(p); const r = await saveToHelper('export_scene.py', s, 'text/x-python'); download(`${name}_blender.py`, s, 'text/x-python'); toast(r ? `Blender script saved to ${r.path}. Run: blender --python it` : 'Blender script downloaded'); }
     if (kind === 'frames') { const c = contactSheet(); const blob = await new Promise((res) => c.toBlob(res, 'image/png')); const r = await saveToHelper('frames.png', blob, 'image/png'); download(`${name}.frames.png`, blob); toast(r ? `Frames sheet saved to ${r.path}` : 'Frames sheet downloaded'); }
     if (kind === 'stills') { const c = contactSheet(undefined, { stills: true }); const blob = await new Promise((res) => c.toBlob(res, 'image/png')); const r = await saveToHelper('stills.png', blob, 'image/png'); download(`${name}.stills.png`, blob); toast(r ? `Shot stills saved to ${r.path}` : 'Shot stills downloaded'); }
@@ -801,12 +801,12 @@ async function generateDialog() {
     $('#gEst').innerHTML = `<b>${est.credits} credits</b> (about $${est.usd.toFixed(2)}): ${secs} s out at ${est.perSecond} cr/s + ${secs} s reference input at ${est.refPerSecond} cr/s. ${mode === 'edit' ? 'Edit mode keeps the input length and aspect.' : ''}`;
   };
   modal(`<h2><span class="dot"></span>Generate with HappyWan (Kie.ai)</h2>
-    <p class="hint">Sends the rendered blockout video plus the timed prompt. You always see the cost first. Paid calls are off unless you start the helper with <kbd>MIND_PREVIS_SEND=1</kbd> and a key in <kbd>KIE_API_KEY</kbd> or the macOS Keychain item <kbd>mind-previs-kie</kbd>.</p>
+    <p class="hint">Sends the rendered blockout video plus the timed prompt. You always see the cost first. Paid calls are off unless you start the helper with <kbd>BLENDIT_SEND=1</kbd> and a key in <kbd>KIE_API_KEY</kbd> or the macOS Keychain item <kbd>blendit-kie</kbd>.</p>
     <div class="field"><span>Model</span><select id="gModel"><option value="happywan/video">happywan/video</option><option value="happywan/video-prime">happywan/video (Prime)</option></select></div>
     <div class="field"><span>Mode</span><select id="gMode"><option value="reference">reference (camera + layout guide)</option><option value="edit">edit (restyle the blockout)</option></select></div>
     <div class="field"><span>Resolution</span><select id="gRes"><option>480P</option><option>720P</option><option>1080P</option></select></div>
     <div class="desc" id="gEst"></div>
-    <p>Status: ${gen.send ? '<b style="color:#e10600">paid sending ON</b>' : '<b>dry run</b> (MIND_PREVIS_SEND is not 1)'} · key ${gen.keyPresent ? 'found' : 'not found'} · helper ${app.helper ? 'online' : 'offline'}</p>
+    <p>Status: ${gen.send ? '<b style="color:#e10600">paid sending ON</b>' : '<b>dry run</b> (BLENDIT_SEND is not 1)'} · key ${gen.keyPresent ? 'found' : 'not found'} · helper ${app.helper ? 'online' : 'offline'}</p>
     <div class="btnrow"><button data-m="dry">Show the request (free)</button><button data-m="send" class="accent" ${gen.send && gen.keyPresent ? '' : 'disabled'}>Render + send (paid)</button><button data-m="close">Close</button></div>
     <pre class="prompt" id="gOut" hidden></pre>`, async (m) => {
     if (m === 'close') return closeModal();
@@ -836,7 +836,7 @@ async function boot() {
   }
   sizeRenderers();
   requestAnimationFrame(tick);
-  window.__previsReady = true;
+  window.__blenditReady = true;
 }
 
 // Headless render mode, driven by server/render.mjs through puppeteer.
@@ -846,16 +846,16 @@ async function bootRender() {
   const p = src.startsWith('/') ? await api(src) : JSON.parse(localStorage.getItem(AUTOSAVE));
   loadProject(p, { fit: false });
   const look = params.get('look') || 'grey';
-  window.__previs = {
+  window.__blendit = {
     info: { duration: app.p.duration, fps: app.p.fps, aspect: app.p.aspect, title: app.p.title, name: app.p.name },
     frame(t, width = 1280, q = 0.92) { const { canvas } = frameCanvas(t, width, look); return canvas.toDataURL('image/jpeg', q); },
     contactSheet(opts) { return contactSheet(look, opts || {}).toDataURL('image/png'); },
     stills() { return contactSheet(look, { stills: true }).toDataURL('image/png'); },
     prompt() { return buildPrompt(app.p); },
   };
-  window.__previsReady = true;
+  window.__blenditReady = true;
 }
 boot();
 
 // exposed for headless checks
-window.__previsApi = { applyCameraPreset: (si, id, subj) => { applyCameraPreset(app.p, si, id, subj); app.commit('Template'); }, exportSheet: () => exportSheet(app.p), buildPrompt: () => buildPrompt(app.p), checkProject: () => checkProject(app.p), doExport, contactSheet, renderMp4, loadExample: async (id) => loadProject(await api(`/examples/${id}/project.json`)), select: (s) => app.select(s), showTab, setTime: (t) => app.setTime(t), setLook: (l) => { app.look = l; syncTopbar(); app.dirty = true; }, closeModal, frameAll };
+window.__blenditApi = { applyCameraPreset: (si, id, subj) => { applyCameraPreset(app.p, si, id, subj); app.commit('Template'); }, exportSheet: () => exportSheet(app.p), buildPrompt: () => buildPrompt(app.p), checkProject: () => checkProject(app.p), doExport, contactSheet, renderMp4, loadExample: async (id) => loadProject(await api(`/examples/${id}/project.json`)), select: (s) => app.select(s), showTab, setTime: (t) => app.setTime(t), setLook: (l) => { app.look = l; syncTopbar(); app.dirty = true; }, closeModal, frameAll };

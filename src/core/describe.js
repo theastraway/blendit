@@ -300,7 +300,7 @@ export function pacing(p) {
 // ---------- shot sheet export ----------
 export function exportSheet(p) {
   return {
-    app: 'mind-previs', kind: 'shot-sheet', version: 1,
+    app: 'blendit', kind: 'shot-sheet', version: 1,
     title: p.title, duration: p.duration, fps: p.fps, aspect: p.aspect, ground: p.world?.ground,
     style: p.style, sound: p.sound,
     cast: p.objects.map((o) => ({ id: o.id, type: o.type, name: o.name, desc: o.desc || '' })),

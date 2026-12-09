@@ -1,17 +1,17 @@
 #!/usr/bin/env node
-// MIND Previs command line. Lets people and agents build, check and export shot sheets headlessly.
+// BlendIt command line. Lets people and agents build, check and export shot sheets headlessly.
 //
-//   node tools/previs.mjs build   <story.sheet.json> [--name n] [--out dir]   story sheet -> project folder
-//   node tools/previs.mjs check   <project.json|story.sheet.json>             conflict + pacing check (exit 1 on errors)
-//   node tools/previs.mjs prompt  <project.json>                              timed prompt text
-//   node tools/previs.mjs sheet   <project.json>                              full shot sheet JSON
-//   node tools/previs.mjs describe <project.json>                             one camera sentence per shot
-//   node tools/previs.mjs apply   <project.json> --shot 2 --preset dive [--subject id] [--speed hang-time]
-//   node tools/previs.mjs note    <project.json> --from 4 --to 9 [--what "..."] [--fix "..."]
-//   node tools/previs.mjs blender <project.json> [--blend out.blend]          Blender .py (and .blend if Blender is found)
-//   node tools/previs.mjs render  <project.json> [--out f.mp4] [--frames|--stills] [--width 1280]   MP4, key-frame sheet, or one still per shot (needs Chrome)
-//   node tools/previs.mjs cost    <seconds> [--res 480P|720P|1080P] [--prime] [--ref seconds]
-//   node tools/previs.mjs presets                                             list camera templates and speed ramps
+//   node tools/blendit.mjs build   <story.sheet.json> [--name n] [--out dir]   story sheet -> project folder
+//   node tools/blendit.mjs check   <project.json|story.sheet.json>             conflict + pacing check (exit 1 on errors)
+//   node tools/blendit.mjs prompt  <project.json>                              timed prompt text
+//   node tools/blendit.mjs sheet   <project.json>                              full shot sheet JSON
+//   node tools/blendit.mjs describe <project.json>                             one camera sentence per shot
+//   node tools/blendit.mjs apply   <project.json> --shot 2 --preset dive [--subject id] [--speed hang-time]
+//   node tools/blendit.mjs note    <project.json> --from 4 --to 9 [--what "..."] [--fix "..."]
+//   node tools/blendit.mjs blender <project.json> [--blend out.blend]          Blender .py (and .blend if Blender is found)
+//   node tools/blendit.mjs render  <project.json> [--out f.mp4] [--frames|--stills] [--width 1280]   MP4, key-frame sheet, or one still per shot (needs Chrome)
+//   node tools/blendit.mjs cost    <seconds> [--res 480P|720P|1080P] [--prime] [--ref seconds]
+//   node tools/blendit.mjs presets                                             list camera templates and speed ramps
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -32,10 +32,10 @@ const pos = args.filter((a, i) => i > 0 && !a.startsWith('--') && !(args[i - 1] 
 function load(file) {
   if (!file) die('Give a file.');
   const j = JSON.parse(fs.readFileSync(file, 'utf8'));
-  if (j.app === 'mind-previs' && j.objects) return { project: normalizeProject(j), kind: 'project' };
+  if (j.app === 'blendit' && j.objects) return { project: normalizeProject(j), kind: 'project' };
   if (Array.isArray(j.shots) && j.shots[0] && 'len' in j.shots[0]) return { project: buildFromSheet(j, slug(j.title || path.basename(file, '.json').replace('.sheet', ''))), kind: 'sheet', sheet: j };
   if (j.objects) return { project: normalizeProject(j), kind: 'project' };
-  die('Not a MIND Previs project or story sheet.');
+  die('Not a BlendIt project or story sheet.');
 }
 function die(msg) { console.error(msg); process.exit(2); }
 function save(file, p) { fs.writeFileSync(file, JSON.stringify(p, null, 1)); }
@@ -111,7 +111,7 @@ switch (cmd) {
       if (!bl) die('Blender not found. Set BLENDER_PATH, or open the .py in Blender yourself.');
       const out = path.resolve(blend === true ? path.join(dir, `${p.name}.blend`) : blend);
       const log = execFileSync(bl, ['-b', '--python', py, '--', out], { encoding: 'utf8', maxBuffer: 64 << 20 });
-      const lines = log.split('\n').filter((l) => /MIND Previs|Error|Traceback/.test(l));
+      const lines = log.split('\n').filter((l) => /BlendIt|Error|Traceback/.test(l));
       console.log(lines.join('\n'));
       if (!fs.existsSync(out)) die('Blender did not write the .blend.');
       console.log(`Wrote ${out}`);

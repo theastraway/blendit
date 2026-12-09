@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite';
 
-const HELPER = `http://127.0.0.1:${process.env.MIND_PREVIS_PORT || 5830}`;
+const HELPER = `http://127.0.0.1:${process.env.BLENDIT_PORT || 5830}`;
 
 export default defineConfig({
   root: '.',

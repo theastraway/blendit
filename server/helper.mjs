@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// MIND Previs local helper. Binds to 127.0.0.1 only.
+// BlendIt local helper. Binds to 127.0.0.1 only.
 // Serves the editor, saves/loads projects, encodes MP4s with ffmpeg, runs Blender, and (only when
-// MIND_PREVIS_SEND=1) forwards a generate request to Kie.ai. Default is a dry run: no paid calls.
+// BLENDIT_SEND=1) forwards a generate request to Kie.ai. Default is a dry run: no paid calls.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,7 +15,7 @@ import { normalizeProject } from '../src/core/model.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WEB = path.join(ROOT, 'web-dist');
-const PROJECTS = path.resolve(process.env.MIND_PREVIS_PROJECTS || path.join(ROOT, 'projects'));
+const PROJECTS = path.resolve(process.env.BLENDIT_PROJECTS || path.join(ROOT, 'projects'));
 const EXAMPLES = path.join(ROOT, 'examples');
 const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
 const KIE = 'https://api.kie.ai';
@@ -25,13 +25,13 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
 const EXPORT_OK = /^(sheet\.json|prompt\.txt|frames\.png|export_scene\.py|project\.json|[a-z0-9_-]{1,40}\.(png|txt|json|py))$/i;
 const NAME_OK = /^[a-z0-9][a-z0-9_-]{0,63}$/i;
 
-const sendEnabled = () => process.env.MIND_PREVIS_SEND === '1';
+const sendEnabled = () => process.env.BLENDIT_SEND === '1';
 let keyCache;
 function kieKey() {
   if (keyCache !== undefined) return keyCache;
   keyCache = process.env.KIE_API_KEY || null;
   if (!keyCache && process.platform === 'darwin') {
-    try { keyCache = execFileSync('/usr/bin/security', ['find-generic-password', '-s', 'mind-previs-kie', '-w'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 4000 }).trim() || null; } catch { keyCache = null; }
+    try { keyCache = execFileSync('/usr/bin/security', ['find-generic-password', '-s', 'blendit-kie', '-w'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 4000 }).trim() || null; } catch { keyCache = null; }
   }
   return keyCache;
 }
@@ -94,7 +94,7 @@ function kieRequest({ prompt, model = 'happywan/video', mode = 'reference', reso
 async function kieUpload(file, key) {
   const fd = new FormData();
   fd.append('file', new Blob([fs.readFileSync(file)], { type: 'video/mp4' }), path.basename(file));
-  fd.append('uploadPath', 'mind-previs');
+  fd.append('uploadPath', 'blendit');
   const r = await fetch(KIE_UPLOAD, { method: 'POST', headers: { authorization: `Bearer ${key}` }, body: fd });
   const j = await r.json().catch(() => ({}));
   const url = j?.data?.downloadUrl || j?.data?.fileUrl || j?.data?.url;
@@ -109,7 +109,7 @@ async function handle(req, res, opts) {
   const m = req.method;
 
   if (p === '/api/health') {
-    return json(res, 200, { ok: true, app: 'mind-previs', version: VERSION, projects: PROJECTS, tools: { ffmpeg: !!findFfmpeg(), blender: !!findBlender(), chrome: !!findChrome() }, generate: { send: sendEnabled(), keyPresent: !!kieKey(), endpoint: `${KIE}/api/v1/jobs/createTask` } });
+    return json(res, 200, { ok: true, app: 'blendit', version: VERSION, projects: PROJECTS, tools: { ffmpeg: !!findFfmpeg(), blender: !!findBlender(), chrome: !!findChrome() }, generate: { send: sendEnabled(), keyPresent: !!kieKey(), endpoint: `${KIE}/api/v1/jobs/createTask` } });
   }
   if (p.startsWith('/api/temp/') && m === 'GET') { const t = temp.get(p.slice(10)); return t ? json(res, 200, t) : json(res, 404, { error: 'gone' }); }
   if (p === '/api/projects' && m === 'GET') {
@@ -176,8 +176,8 @@ async function handle(req, res, opts) {
     const b = JSON.parse((await readBody(req)).toString('utf8'));
     const est = estimateCost({ model: b.model, resolution: b.resolution || '480P', seconds: b.seconds || 10, refSeconds: b.seconds || 10 });
     const request = kieRequest({ ...b });
-    if (b.dryRun || !sendEnabled()) return json(res, 200, { dryRun: true, reason: sendEnabled() ? 'dry run requested' : 'MIND_PREVIS_SEND is not 1, so no paid call was made', estimate: est, request });
-    const key = kieKey(); if (!key) return json(res, 400, { error: 'No Kie key: set KIE_API_KEY or add Keychain item mind-previs-kie' });
+    if (b.dryRun || !sendEnabled()) return json(res, 200, { dryRun: true, reason: sendEnabled() ? 'dry run requested' : 'BLENDIT_SEND is not 1, so no paid call was made', estimate: est, request });
+    const key = kieKey(); if (!key) return json(res, 400, { error: 'No Kie key: set KIE_API_KEY or add Keychain item blendit-kie' });
     if (!b.video || !fs.existsSync(b.video) || !path.resolve(b.video).startsWith(PROJECTS)) return json(res, 400, { error: 'Render the blockout MP4 first' });
     const videoUrl = await kieUpload(b.video, key);
     const real = kieRequest({ ...b, videoUrl });
@@ -203,7 +203,7 @@ async function handle(req, res, opts) {
   return serveFile(res, path.join(WEB, 'index.html'), req);
 }
 
-export function startServer({ port = +(process.env.MIND_PREVIS_PORT || 5830), dev = false, quiet = false } = {}) {
+export function startServer({ port = +(process.env.BLENDIT_PORT || 5830), dev = false, quiet = false } = {}) {
   const server = http.createServer(async (req, res) => {
     // DNS-rebinding guard: only answer to loopback host names.
     const host = String(req.headers.host || '').replace(/:\d+$/, '');
@@ -215,7 +215,7 @@ export function startServer({ port = +(process.env.MIND_PREVIS_PORT || 5830), de
     server.listen(port, '127.0.0.1', () => {
       const actual = server.address().port;
       if (!quiet) {
-        console.log(`\n  MIND Previs ${VERSION}  ->  http://127.0.0.1:${actual}/${dev ? '  (dev: editor on :5831)' : ''}`);
+        console.log(`\n  BlendIt ${VERSION}  ->  http://127.0.0.1:${actual}/${dev ? '  (dev: editor on :5831)' : ''}`);
         console.log(`  projects: ${PROJECTS}`);
         console.log(`  ffmpeg: ${findFfmpeg() ? 'yes' : 'no'} · blender: ${findBlender() ? 'yes' : 'no'} · chrome: ${findChrome() ? 'yes' : 'no'} · generate: ${sendEnabled() ? 'PAID SENDING ON' : 'dry run'}\n`);
       }
@@ -231,5 +231,5 @@ if (isMain) {
     const vite = spawn(process.execPath, [path.join(ROOT, 'node_modules/vite/bin/vite.js')], { cwd: ROOT, stdio: 'inherit' });
     process.on('exit', () => vite.kill());
   }
-  startServer({ dev }).catch((e) => { console.error(e.code === 'EADDRINUSE' ? `Port in use. Try: MIND_PREVIS_PORT=5840 npm start` : e.message); process.exit(1); });
+  startServer({ dev }).catch((e) => { console.error(e.code === 'EADDRINUSE' ? `Port in use. Try: BLENDIT_PORT=5840 npm start` : e.message); process.exit(1); });
 }

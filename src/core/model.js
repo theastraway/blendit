@@ -1,4 +1,4 @@
-// MIND Previs core data model. Pure JS, shared by the editor, the helper and the CLI.
+// BlendIt core data model. Pure JS, shared by the editor, the helper and the CLI.
 // Units: meters and seconds. World is Y-up; the ground is y = 0. Objects face +Z at rotY = 0.
 
 export const VERSION = 1;
@@ -114,7 +114,7 @@ export function newProject(name = 'untitled', o = {}) {
   const duration = o.duration || 10;
   return {
     version: VERSION,
-    app: 'mind-previs',
+    app: 'blendit',
     name,
     title: o.title || name,
     fps: 24,

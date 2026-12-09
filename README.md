@@ -1,8 +1,8 @@
-# MIND Previs
+# BlendIt
 
 A free, open-source 3D camera blockout and previz editor for AI video.
 
-Block out a scene with grey-box people, cars and props, then plan every shot. You set the lens, the move, the timing and the cuts, and you can see each one in 3D. MIND Previs exports what a video model needs: a timed prompt, a shot sheet, a 12-frame key-frame sheet and a blockout MP4 to use as a reference video.
+Block out a scene with grey-box people, cars and props, then plan every shot. You set the lens, the move, the timing and the cuts, and you can see each one in 3D. BlendIt exports what a video model needs: a timed prompt, a shot sheet, a 12-frame key-frame sheet and a blockout MP4 to use as a reference video.
 
 No sign-up, no account and no cloud. Everything runs on your machine at `127.0.0.1`.
 
@@ -28,7 +28,7 @@ Optional tools, found automatically when installed:
 | Google Chrome or Chromium | Headless rendering from the command line | `CHROME_PATH` |
 | Blender 4+ | Making a `.blend` file from a project | `BLENDER_PATH` |
 
-The editor works without them. Only those exports need them. Other settings are `MIND_PREVIS_PORT` (default 5830) and `MIND_PREVIS_PROJECTS` (default `./projects`).
+The editor works without them. Only those exports need them. Other settings are `BLENDIT_PORT` (default 5830) and `BLENDIT_PROJECTS` (default `./projects`).
 
 ## Features
 
@@ -109,19 +109,19 @@ One shot-camera still from the middle of every shot:
 ## Command line
 
 ```bash
-node tools/previs.mjs build   story.sheet.json            # story sheet -> projects/<name>/
-node tools/previs.mjs check   projects/x/project.json     # conflicts + pacing (exit 1 on errors)
-node tools/previs.mjs describe projects/x/project.json    # one camera sentence per shot
-node tools/previs.mjs prompt  projects/x/project.json     # timed prompt
-node tools/previs.mjs sheet   projects/x/project.json     # shot sheet JSON
-node tools/previs.mjs apply   projects/x/project.json --shot 2 --preset dive --subject car --speed hang-time
-node tools/previs.mjs note    projects/x/project.json --from 4 --to 9 --what "..." --fix "..."
-node tools/previs.mjs render  projects/x/project.json --out x.mp4 [--width 1280] [--look grey|sketch|depth]
-node tools/previs.mjs render  projects/x/project.json --frames --out frames.png
-node tools/previs.mjs render  projects/x/project.json --stills --out stills.png   # one still per shot
-node tools/previs.mjs blender projects/x/project.json --blend scene.blend
-node tools/previs.mjs cost    15 --res 720P [--prime] [--ref 15]
-node tools/previs.mjs presets
+node tools/blendit.mjs build   story.sheet.json            # story sheet -> projects/<name>/
+node tools/blendit.mjs check   projects/x/project.json     # conflicts + pacing (exit 1 on errors)
+node tools/blendit.mjs describe projects/x/project.json    # one camera sentence per shot
+node tools/blendit.mjs prompt  projects/x/project.json     # timed prompt
+node tools/blendit.mjs sheet   projects/x/project.json     # shot sheet JSON
+node tools/blendit.mjs apply   projects/x/project.json --shot 2 --preset dive --subject car --speed hang-time
+node tools/blendit.mjs note    projects/x/project.json --from 4 --to 9 --what "..." --fix "..."
+node tools/blendit.mjs render  projects/x/project.json --out x.mp4 [--width 1280] [--look grey|sketch|depth]
+node tools/blendit.mjs render  projects/x/project.json --frames --out frames.png
+node tools/blendit.mjs render  projects/x/project.json --stills --out stills.png   # one still per shot
+node tools/blendit.mjs blender projects/x/project.json --blend scene.blend
+node tools/blendit.mjs cost    15 --res 720P [--prime] [--ref 15]
+node tools/blendit.mjs presets
 ```
 
 `render` drives the same editor in headless Chrome, so the MP4 matches what you see in the app.
@@ -129,7 +129,7 @@ node tools/previs.mjs presets
 ## Blender
 
 ```bash
-node tools/previs.mjs blender examples/snowy-pass/project.json --blend snowy.blend
+node tools/blendit.mjs blender examples/snowy-pass/project.json --blend snowy.blend
 ```
 
 This writes `export_scene.py` next to the project. If Blender is installed, it also runs `blender -b` to save the `.blend` file.
@@ -160,13 +160,13 @@ A real, paid request needs both of the following, set up by you:
 
 1. **A Kie.ai key.** Set env `KIE_API_KEY`, or store the key in the macOS Keychain:
    ```bash
-   security add-generic-password -s mind-previs-kie -a kie -w
+   security add-generic-password -s blendit-kie -a kie -w
    ```
 2. **Sending turned on.** Start the helper with:
    ```bash
-   MIND_PREVIS_SEND=1 npm start
+   BLENDIT_SEND=1 npm start
    ```
-   With `MIND_PREVIS_SEND=0`, or with the variable unset, every paid call is disabled.
+   With `BLENDIT_SEND=0`, or with the variable unset, every paid call is disabled.
 
 Even with both set, the editor asks you to confirm the price before it sends. The key is read only by the local helper. It is never sent to the browser and never printed.
 
