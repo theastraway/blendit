@@ -48,6 +48,11 @@
 //   node tools/blendit.mjs reedit  <dir> --undo                                put the last re-edit back (real clips from the cache, free)
 //   node tools/blendit.mjs track   <real.mp4> --region x,y,w,h [--text MIND | --image logo.png] [--start s --end s]
 //                                  [--out f.mp4] [--blend tracks.blend]       pin an overlay to a surface (match-move)
+// Sims (sand pour, snow crumble, jello drop, mud slump, water splash, fracture, cloth drape; see docs/SIMS.md):
+//   node tools/blendit.mjs sim add  <project.json> --preset pour [--at x,z] [--start 1.5] [--size 2] [--dur 3] [--name n]
+//   node tools/blendit.mjs sim list <project.json>                             sims in the project and their bake status
+//   node tools/blendit.mjs sim bake <project.json> [--force]                   bake grains caches now (fracture/cloth bake in Blender)
+//   node tools/blendit.mjs blender  <project.json> --blend [out.blend] [--no-bake]   bakes every sim into the .blend
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -60,6 +65,8 @@ import { CAMERA_PRESETS, SPEED_PRESETS, applyCameraPreset, applySpeedPreset } fr
 import { blenderScript } from '../src/core/blender.js';
 import { findBlender } from '../server/paths.mjs';
 import { validatePack, addonsByStage, installCommand, parseCheckOutput, packSummary } from '../src/core/addons.js';
+import { SIM_PRESETS, SIM_PRESET_IDS, applySimPreset, normalizeSim, simObjects, simLabel, simFrames } from '../src/core/sims.js';
+import { newObject } from '../src/core/model.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -152,10 +159,18 @@ switch (cmd) {
   case 'blender': {
     const { project: p } = load(pos[0]);
     const dir = path.dirname(path.resolve(pos[0]));
-    const py = path.join(dir, 'export_scene.py');
-    fs.writeFileSync(py, blenderScript(p));
-    console.log(`Wrote ${py}`);
     const blend = flag('blend');
+    let simCaches = {};
+    if (blend && simObjects(p).length && !flag('no-bake')) {
+      const { bakeSims } = await import('../server/sims.mjs');
+      const r = await bakeSims(p, dir, { log: (l) => console.log(l) });
+      simCaches = r.caches;
+      for (const s of r.skipped) console.log(`WARN  sim ${s.id} not baked: ${s.why}`);
+      if (r.baked.length + r.reused.length) console.log(`Grains: baked ${r.baked.length}, reused ${r.reused.length}.`);
+    }
+    const py = path.join(dir, 'export_scene.py');
+    fs.writeFileSync(py, blenderScript(p, { simCaches }));
+    console.log(`Wrote ${py}`);
     if (blend) {
       const bl = findBlender();
       if (!bl) die('Blender not found. Set BLENDER_PATH, or open the .py in Blender yourself.');
@@ -400,6 +415,43 @@ switch (cmd) {
     if (r.blend) console.log(`Blender: ${r.blend.tracks} tracks, ${r.blend.markers} markers -> ${r.blend.blend} (corner_* tracks make a plane track)`);
     break;
   }
+  case 'sim': {
+    const sub = pos[0];
+    const file = pos[1];
+    if (sub === 'add') {
+      const { project: p } = load(file);
+      const preset = flag('preset', 'pour');
+      if (!SIM_PRESETS[preset]) die(`Unknown sim preset ${preset}. Try: ${SIM_PRESET_IDS.join(', ')}`);
+      const at = typeof flag('at') === 'string' ? flag('at').split(',').map(Number) : [0, 0];
+      let sim = applySimPreset({ start: Number(flag('start', 0)) }, preset);
+      sim = normalizeSim({ ...sim, ...(flag('size') ? { size: Number(flag('size')) } : {}), ...(flag('dur') ? { dur: Number(flag('dur')) } : {}), ...(flag('material') ? { material: flag('material') } : {}), ...(flag('collider') ? { collider: flag('collider') } : {}), ...(flag('pieces') ? { pieces: Number(flag('pieces')) } : {}) });
+      const o = newObject('sim', { name: typeof flag('name') === 'string' ? flag('name') : simLabel(sim), pos: [at[0] || 0, 0, at[1] || 0], sim });
+      p.objects.push(o);
+      save(file, p);
+      console.log(`Added ${o.name} (${sim.kind}, ${preset}) at ${at[0] || 0}, ${at[1] || 0}, starts ${sim.start} s, ${sim.dur} s long. id ${o.id}`);
+    } else if (sub === 'list') {
+      const { project: p } = load(file);
+      const { cacheDirFor, cacheReady } = await import('../server/sims.mjs');
+      const dir = path.dirname(path.resolve(file));
+      const sims = simObjects(p);
+      if (!sims.length) console.log('No sims. Add one: blendit sim add <project.json> --preset pour');
+      for (const o of sims) {
+        const s = normalizeSim(o.sim); const fps = p.fps || 24;
+        const st = s.kind !== 'grains' ? 'bakes in Blender' : cacheReady(cacheDirFor(dir, s, fps), s, fps) ? `cached ${path.relative(dir, cacheDirFor(dir, s, fps))}` : 'not baked yet';
+        console.log(`${o.id}  ${o.name.padEnd(16)} ${s.kind.padEnd(8)} ${s.preset.padEnd(8)} ${s.material || ''}  start ${s.start} s  ${simFrames(s, fps)} frames  ${st}`);
+      }
+    } else if (sub === 'bake') {
+      const { project: p } = load(file);
+      const { bakeSims } = await import('../server/sims.mjs');
+      const r = await bakeSims(p, path.dirname(path.resolve(file)), { force: !!flag('force'), log: (l) => console.log(l) });
+      for (const s of r.skipped) console.log(`WARN  sim ${s.id} not baked: ${s.why}`);
+      console.log(`Grains: baked ${r.baked.length}, reused ${r.reused.length}, skipped ${r.skipped.length}.`);
+      if (r.skipped.length) process.exit(1);
+    } else if (sub === 'presets' || !sub) {
+      for (const [id, x] of Object.entries(SIM_PRESETS)) console.log(`${id.padEnd(9)} ${x.label.padEnd(15)} ${x.kind.padEnd(8)} ${x.material.padEnd(9)} like Grain Operator "${x.gop}"`);
+    } else die('sim: add | list | bake | presets');
+    break;
+  }
   case 'presets':
     console.log('Camera templates:');
     for (const p of CAMERA_PRESETS) console.log(`  ${p.id.padEnd(22)} ${p.group.padEnd(6)} ${p.hint}`);
@@ -407,5 +459,5 @@ switch (cmd) {
     for (const s of SPEED_PRESETS) console.log(`  ${s.id.padEnd(22)} ${JSON.stringify(s.profile)}`);
     break;
   default:
-    console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 40).map((l) => l.replace(/^\/\/ ?/, '')).join('\n'));
+    console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1).filter((l, i, a) => i < a.findIndex((x) => x.startsWith('import'))).map((l) => l.replace(/^\/\/ ?/, '')).join('\n'));
 }

@@ -2,6 +2,7 @@
 // Core tests. No browser, no network, no paid calls. Run with `npm test`.
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { normalizeProject, newProject, newObject, clone } from '../src/core/model.js';
 import { speedIntegral, normSpeed, interpScalar, unwrapDegrees } from '../src/core/curves.js';
@@ -16,6 +17,9 @@ import { kieRequest, kieUpload, kieCreate, parseUpload, parseCreate, parseRecord
 import { validatePack, addonsByStage, installCommand, parseCheckOutput, packSummary, isFreeLicense, STAGES } from '../src/core/addons.js';
 import { execFileSync } from 'node:child_process';
 import { editPlan, stampPlan, trimOf, beatSource, planSrt, bpmFrames, estimateBpm, applyTrims, setBeatTrim, laneTrim, editScript, pullScript, EDIT_ADDONS } from '../src/core/edit.js';
+import { SIM_PRESETS, SIM_PRESET_IDS, normalizeSim, applySimPreset, simParts, simSize, simFrames, mpmArgs, simFingerprint, simObjects, describeSim } from '../src/core/sims.js';
+import { objectParts, objectSize, CATALOG } from '../src/core/model.js';
+import { SIM_PY } from '../src/core/blender_sims.js';
 import { parseTranscript, splitBeats, tagBeats, beatSheet, roughCut, beatFingerprint, normalizeBeats } from '../src/core/beats.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -434,6 +438,65 @@ t('edit: Blender scripts are valid Python and use the pack add-ons', () => {
     try { execFileSync('python3', ['-c', 'import ast,sys; ast.parse(sys.stdin.read())'], { input: src, stdio: 'pipe' }); } catch (e) { throw new Error(`${name}: ${e.stderr}`); }
   }
   ok(py.includes('import_srt') && py.includes('audio_trigger.create_markers') && py.includes('fast_start_settings_prop'));
+});
+// ---------------------------------------------------------------- sims
+t('sims: every preset normalizes to its own kind with sane fields', () => {
+  for (const id of SIM_PRESET_IDS) {
+    const s = applySimPreset({ start: 1.5 }, id);
+    ok(s.preset === id && s.kind === SIM_PRESETS[id].kind, `${id}: ${JSON.stringify(s)}`);
+    ok(s.start === 1.5, `${id} lost start`);
+    if (s.kind === 'grains') ok(s.material === SIM_PRESETS[id].material && mpmArgs(s).includes(s.material), id);
+    else ok(mpmArgs(s) === null, `${id} should not call mpm_grains`);
+    ok(simParts(s).some((pt) => pt.sim === 'emitter'), `${id} has no emitter proxy`);
+  }
+});
+t('sims: normalize clamps bad input and falls back to the pour preset', () => {
+  const s = normalizeSim({ preset: 'nope', size: 999, dur: -3, start: -1, material: 'lava', grid: 5 });
+  ok(s.preset === 'pour' && s.kind === 'grains' && s.material === 'sand', JSON.stringify(s));
+  ok(s.size === 20 && s.dur === 0.25 && s.start === 0 && s.grid === 24, JSON.stringify(s));
+  const f = normalizeSim({ preset: 'shatter', pieces: 1000 });
+  ok(f.pieces === 100 && f.material === undefined, JSON.stringify(f));
+});
+t('sims: mpm_grains args match the script flags and frame count', () => {
+  const s = normalizeSim({ preset: 'crumble', dur: 2 });
+  const a = mpmArgs(s, 24);
+  ok(a[a.indexOf('--preset') + 1] === 'collapse' && a[a.indexOf('--material') + 1] === 'snow', a.join(' '));
+  ok(a[a.indexOf('--frames') + 1] === '48' && simFrames(s, 30) === 60, a.join(' '));
+  const src = fs.readFileSync(path.join(ROOT, 'blender', 'addons', 'mpm_grains.py'), 'utf8');
+  for (const fl of a.filter((x) => x.startsWith('--'))) ok(src.includes(`'${fl}'`), `mpm_grains.py has no ${fl}`);
+});
+t('sims: cache fingerprint ignores start time but not physics', () => {
+  const a = normalizeSim({ preset: 'pour' });
+  ok(simFingerprint(a) === simFingerprint({ ...a, start: 3 }), 'start changed the cache key');
+  ok(simFingerprint(a) !== simFingerprint({ ...a, material: 'snow' }), 'material did not change the cache key');
+  ok(simFingerprint(a, 24) !== simFingerprint(a, 30), 'fps did not change the cache key');
+});
+t('sims: Sim object round-trips through the project and drives the proxy', () => {
+  const p = newProject('simt');
+  p.objects.push(newObject('sim', { pos: [2, 0, 1], sim: { preset: 'drape', height: 2 } }));
+  p.objects.push(newObject('box'));
+  const q = normalizeProject(JSON.parse(JSON.stringify(p)));
+  const o = q.objects[0];
+  ok(o.type === 'sim' && o.sim.kind === 'cloth' && o.sim.height === 2, JSON.stringify(o.sim));
+  ok(simObjects(q).length === 1 && describeSim(o).includes('cloth'));
+  ok(objectParts(o).find((pt) => pt.sim === 'emitter').at[1] === 2, 'cloth proxy not at drop height');
+  ok(objectSize(o)[1] === 2 && objectParts(q.objects[1]) === CATALOG.box.parts, 'objectSize/objectParts');
+  ok(simSize({ preset: 'shatter', size: 1, height: 2.5 })[1] === 3.5);
+});
+t('sims: Blender script carries sim data, cache path and the sim builders', () => {
+  const p = newProject('simt');
+  p.objects.push(newObject('sim', { id: 'sim_a', name: 'Sand', sim: { preset: 'pour', start: 1 } }));
+  p.objects.push(newObject('sim', { id: 'sim_b', name: 'Block', sim: { preset: 'shatter' } }));
+  const py = blenderScript(p, { simCaches: { sim_a: '/tmp/cache_a' } });
+  const data = JSON.parse(/DATA = json\.loads\(r'''([\s\S]*?)'''\)/.exec(py)[1]);
+  const a = data.objects.find((o) => o.id === 'sim_a'); const b = data.objects.find((o) => o.id === 'sim_b');
+  ok(a.sim.cache === '/tmp/cache_a' && a.sim.start_frame === 25 && a.sim.frames === 72, JSON.stringify(a.sim));
+  ok(b.sim.kind === 'fracture' && b.sim.cache === null, JSON.stringify(b.sim));
+  ok(a.parts.some((pt) => pt.role === 'emitter'), 'proxy roles missing');
+  for (const fn of ['def build_grains', 'def build_fracture', 'def build_cloth', 'def build_sim', 'build_sim(ob, roots']) ok(py.includes(fn), `missing ${fn}`);
+  ok(!SIM_PY.includes('${') && !SIM_PY.includes('`'), 'SIM_PY must stay template-safe');
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'blendit-')), 'export_scene.py'); fs.writeFileSync(f, py);
+  try { execFileSync('python3', ['-c', 'import ast,sys; ast.parse(open(sys.argv[1]).read())', f], { stdio: 'pipe' }); } catch (e) { throw new Error(`export_scene.py: ${e.stderr}`); }
 });
 
 console.log(`\n${pass} passed, ${fail} failed.`);

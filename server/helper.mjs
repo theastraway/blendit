@@ -13,6 +13,8 @@ import { estimateCost } from '../src/core/describe.js';
 import { blenderScript } from '../src/core/blender.js';
 import { normalizeProject } from '../src/core/model.js';
 import { KIE, kieRequest, kieUpload, kieCreate, parseRecord, kieKey } from './kie.mjs';
+import { simObjects } from '../src/core/sims.js';
+import { bakeSims } from './sims.mjs';
 import { addonsByStage, installCommand, parseCheckOutput, packSummary } from '../src/core/addons.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -161,11 +163,21 @@ async function handle(req, res, opts) {
     const b = JSON.parse((await readBody(req)).toString('utf8'));
     const proj = normalizeProject(b.project); const name = NAME_OK.test(proj.name || '') ? proj.name : 'untitled';
     const dir = projectDir(name); fs.mkdirSync(dir, { recursive: true });
-    const py = path.join(dir, 'export_scene.py'); fs.writeFileSync(py, blenderScript(proj));
+    // Sims: grains bake with mpm_grains first (cached per fingerprint); fracture and cloth bake inside Blender.
+    let sims = null;
+    if (simObjects(proj).length) {
+      const r = await bakeSims(proj, dir, { log: (l) => console.log(`[sims] ${l}`) });
+      sims = { caches: r.caches, baked: r.baked, reused: r.reused, skipped: r.skipped, report: [] };
+    }
+    const py = path.join(dir, 'export_scene.py'); fs.writeFileSync(py, blenderScript(proj, { simCaches: sims?.caches || {} }));
     const bl = findBlender(); if (!bl) return json(res, 200, { ok: true, script: path.relative(ROOT, py), blend: null, note: 'Blender not found; run the script inside Blender.' });
     const out = path.join(dir, `${name}.blend`);
-    await new Promise((resolve, reject) => { const pr = spawn(bl, ['-b', '--factory-startup', '--python', py, '--', out], { stdio: 'ignore' }); pr.on('close', (c) => (c === 0 ? resolve() : reject(new Error(`Blender exited ${c}`)))); });
-    return json(res, 200, { ok: true, script: path.relative(ROOT, py), blend: path.relative(ROOT, out) });
+    // No --factory-startup when there are sims: the user's enabled extensions (Cell Fracture) take part in the bake.
+    const blArgs = [...(sims ? [] : ['--factory-startup']), '-b', '--python', py, '--', out];
+    let log = '';
+    await new Promise((resolve, reject) => { const pr = spawn(bl, blArgs, { stdio: ['ignore', 'pipe', 'pipe'] }); pr.stdout.on('data', (d) => { log += d; }); pr.stderr.on('data', () => {}); pr.on('close', (c) => (c === 0 ? resolve() : reject(new Error(`Blender exited ${c}`)))); });
+    if (sims) sims.report = log.split('\n').filter((l) => l.startsWith('BlendIt: sim ')).map((l) => l.slice(13));
+    return json(res, 200, { ok: true, script: path.relative(ROOT, py), blend: path.relative(ROOT, out), ...(sims ? { sims: { baked: sims.baked, reused: sims.reused, skipped: sims.skipped, report: sims.report } } : {}) });
   }
   if ((mm = /^\/api\/edit\/([^/]+)$/.exec(p))) {
     // Edit stage: GET = clip per beat for the Real lane; POST {action: build|pull|export} runs it (trims come in through the normal project save).

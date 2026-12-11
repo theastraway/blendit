@@ -174,8 +174,16 @@ The scene contains:
 - grey-box stand-ins for every object, animated along their paths
 - the camera, with lens, focus and keyframes baked at the project frame rate
 - a timeline marker at the start of each shot, named after it
+- every Sim object baked for real (see below)
 
 Replace the stand-ins with real models and render.
+
+### Sims: sand pour, snow, jello, mud, water, fracture, cloth
+
+Add a **Sim** from the palette (or `blendit sim add <project.json> --preset pour`), pick one of seven one-click
+presets, place and time it. On Blender export it is baked into the `.blend`: grains with the free GPU MPM solver
+(`blender/addons/mpm_grains.py`), fracture with Cell Fracture plus rigid body baked to keyframes, cloth with
+Blender's cloth solver baked to shape keys. Free stand-in for Grain Operator's presets. Details: [docs/SIMS.md](docs/SIMS.md).
 
 ## Blender add-ons (free MIND Builder Pack)
 
