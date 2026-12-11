@@ -6,13 +6,13 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { spawn, execFileSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { findFfmpeg, findBlender, findChrome } from './paths.mjs';
 import { estimateCost } from '../src/core/describe.js';
 import { blenderScript } from '../src/core/blender.js';
 import { normalizeProject } from '../src/core/model.js';
-import { KIE, kieRequest, kieUpload, kieCreate, parseRecord } from './kie.mjs';
+import { KIE, kieRequest, kieUpload, kieCreate, parseRecord, kieKey } from './kie.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WEB = path.join(ROOT, 'web-dist');
@@ -25,15 +25,6 @@ const EXPORT_OK = /^(sheet\.json|prompt\.txt|frames\.png|export_scene\.py|projec
 const NAME_OK = /^[a-z0-9][a-z0-9_-]{0,63}$/i;
 
 const sendEnabled = () => process.env.BLENDIT_SEND === '1';
-let keyCache;
-function kieKey() {
-  if (keyCache !== undefined) return keyCache;
-  keyCache = process.env.KIE_API_KEY || null;
-  if (!keyCache && process.platform === 'darwin') {
-    try { keyCache = execFileSync('/usr/bin/security', ['find-generic-password', '-s', 'blendit-kie', '-w'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 4000 }).trim() || null; } catch { keyCache = null; }
-  }
-  return keyCache;
-}
 
 function json(res, code, obj) { const b = JSON.stringify(obj); res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(b); }
 function readBody(req, limit = 64 * 1024 * 1024) {

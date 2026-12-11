@@ -22,6 +22,9 @@
 //   node tools/blendit.mjs redesign <project.json>                            re-design every shot from the beats
 //   node tools/blendit.mjs render  <project.json> --beats [--only b02,b05] [--force]   one clip per beat, reused when unchanged
 //   node tools/blendit.mjs render  <project.json> --storyboard                 two stills per beat with words and notes
+//   node tools/blendit.mjs render  <project.json> --real [--prime] [--res 1080P|720P] [--only b02] [--force]
+//                                  [--no-continuity] [--yes] [--max-usd 5]   real footage per beat (HappyWan edit via Kie);
+//                                  shows the cost first, sends only with BLENDIT_SEND=1 and --yes, never re-bills an unchanged beat
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -144,6 +147,27 @@ switch (cmd) {
   case 'render': {
     const { renderProject, renderBeats } = await import('../server/render.mjs');
     const file = path.resolve(pos[0]);
+    if (flag('real')) {
+      const { renderReal } = await import('../server/real.mjs');
+      const only = typeof flag('only') === 'string' ? flag('only').split(',').map((x) => x.trim().toLowerCase()) : null;
+      const opts = { projectFile: file, outDir: path.resolve(typeof flag('out') === 'string' ? flag('out') : path.dirname(file)), model: flag('prime') ? 'happywan/video-prime' : 'happywan/video', resolution: typeof flag('res') === 'string' ? flag('res').toUpperCase() : '1080P', only, force: !!flag('force'), continuity: !flag('no-continuity'), width: Number(flag('width', 1280)), look: flag('look') || 'grey' };
+      const pl = (await renderReal({ ...opts, send: false })).plan;
+      console.log(`${opts.model} ${opts.resolution}, edit mode, ${pl.rows.length} beat(s):`);
+      for (const r of pl.rows) console.log(`  ${r.id}  ${r.seconds.toFixed(2).padStart(5)} s  ${r.action.padEnd(6)}${r.action === 'send' ? `  ~${r.credits} credits ($${r.usd})` : r.action === 'resume' ? '  already paid, will finish it' : ''}${r.padded ? '  (padded to 2 s, trimmed back)' : ''}`);
+      console.log(`To send: ${pl.send} beat(s), about ${pl.credits} credits ($${pl.usd}). Cached: ${pl.cached}. Resume: ${pl.resume}. Estimate; Kie bills input + output seconds.`);
+      if (!pl.send && !pl.resume) {
+        if (pl.cached === pl.rows.length) { const res = await renderReal({ ...opts, send: true }); console.log(`Nothing to send; every beat is cached. Billed 0. Joined -> ${res.out}`); }
+        process.exit(0);
+      }
+      const max = flag('max-usd') !== undefined ? Number(flag('max-usd')) : null;
+      const gate = pl.resume && !pl.send ? null : process.env.BLENDIT_SEND !== '1' ? 'BLENDIT_SEND is not 1' : !flag('yes') ? 'add --yes to approve this cost' : max !== null && pl.usd > max ? `cost $${pl.usd} is over --max-usd ${max}` : null;
+      if (gate) { console.log(`Not sent: ${gate}. Nothing was billed.`); process.exit(3); }
+      const { kieClient } = await import('../server/kie.mjs');
+      const t0 = Date.now();
+      const res = await renderReal({ ...opts, send: true, client: kieClient(), log: (m) => console.log('  ' + m) });
+      console.log(`Sent ${res.sent.length} (${res.sent.join(', ') || 'none'}), resumed ${res.resumed.length}, cached ${res.cached.length}. Billed about ${res.billed} credits. Joined -> ${res.out}${res.fill?.length ? `  (blockout used for: ${res.fill.join(', ')})` : ''} (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+      process.exit(0);
+    }
     if (flag('beats')) {
       const t0 = Date.now();
       const only = typeof flag('only') === 'string' ? flag('only').split(',').map((x) => x.trim().toLowerCase()) : null;
