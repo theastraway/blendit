@@ -1,0 +1,14 @@
+{
+ "input": {
+  "duration": -1,
+  "aspect_ratio": "adaptive",
+  "reference_task_type": "edit",
+  "audio": false,
+  "prompt": "Edit Video1: turn the grey blockout into a photoreal scene. The light grey box becomes a red vintage sedan driving left to right on a dark asphalt road; the blue-grey background becomes a snowy mountain pass under an overcast sky. Keep the camera, framing, timing and motion exactly as in Video1. No text, no logos.",
+  "resolution": "1080P",
+  "reference_video_urls": [
+   "https://tempfile.redpandaai.co/kieai/000000/blendit/blockout.mp4"
+  ]
+ },
+ "model": "happywan/video-prime"
+}

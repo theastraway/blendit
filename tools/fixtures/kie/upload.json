@@ -1,0 +1,14 @@
+{
+ "success": true,
+ "code": 200,
+ "msg": "File uploaded successfully",
+ "data": {
+  "success": true,
+  "fileName": "blockout.mp4",
+  "filePath": "kieai/000000/blendit/blockout.mp4",
+  "downloadUrl": "https://tempfile.redpandaai.co/kieai/000000/blendit/blockout.mp4",
+  "fileSize": 7309,
+  "mimeType": "video/mp4",
+  "uploadedAt": "2026-12-11T16:54:52.780Z"
+ }
+}
