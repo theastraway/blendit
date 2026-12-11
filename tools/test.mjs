@@ -13,6 +13,8 @@ import { roadMeshes, smoothPath } from '../src/core/roads.js';
 import { validateSheet, buildFromSheet } from '../src/core/sheet.js';
 import { blenderScript } from '../src/core/blender.js';
 import { kieRequest, kieUpload, kieCreate, parseUpload, parseCreate, parseRecord, KIE_UPLOAD } from '../server/kie.mjs';
+import { validatePack, addonsByStage, installCommand, parseCheckOutput, packSummary, isFreeLicense, STAGES } from '../src/core/addons.js';
+import { execFileSync } from 'node:child_process';
 import { parseTranscript, splitBeats, tagBeats, beatSheet, roughCut, beatFingerprint, normalizeBeats } from '../src/core/beats.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -318,6 +320,47 @@ await ta('kie: createTask posts the JSON body and returns the task id', async ()
   ok(seen.init.headers.authorization === 'Bearer k-test' && JSON.parse(seen.init.body).model === 'happywan/video-prime');
   const bad = await kieCreate(async () => ({ status: 200, json: async () => ({ code: 402, msg: 'Credits insufficient' }) }), { request: req, key: 'k' });
   ok(!bad.ok && bad.code === 402);
+});
+
+// ---- Blender add-on pack
+const PACK = JSON.parse(fs.readFileSync(path.join(ROOT, 'blender', 'addons', 'pack.json'), 'utf8'));
+t('add-on pack: valid, free licenses only, every stage covered', () => {
+  const errs = validatePack(PACK); ok(errs.length === 0, errs.join('; '));
+  ok(PACK.extensions.length >= 30, `only ${PACK.extensions.length} extensions`);
+  for (const s of STAGES) ok(addonsByStage(PACK).some((g) => g.id === s.id), `no add-on for stage ${s.id}`);
+  ok(PACK.extensions.every((x) => isFreeLicense(x.license)), 'non-free license in install list');
+});
+t('add-on pack: paid add-ons are flagged, never installed', () => {
+  ok(isFreeLicense('SPDX:GPL-3.0-or-later') && isFreeLicense('MIT') && !isFreeLicense('Paid, closed source'));
+  const ids = new Set([...PACK.core, ...PACK.extensions].map((x) => x.id));
+  ok((PACK.paid_flagged || []).length >= 1 && PACK.paid_flagged.every((p) => !ids.has(p.id)), 'paid add-on in install list');
+  const bad = { ...PACK, extensions: [...PACK.extensions, { id: 'grain_operator', stage: 'simulate', license: 'Paid', what: 'x', when: 'y' }] };
+  ok(validatePack(bad).some((e) => e.includes('not a free license')), 'validator lets a paid add-on through');
+});
+t('add-on pack: status from Blender maps to on / off / missing', () => {
+  const out = 'noise\nOK  build node_wrangler\nPACKJSON ' + JSON.stringify({ ok: false, enabled: 1, total: 3, blender: '5.3.0', addons: [{ id: 'node_wrangler', installed: true, enabled: true }, { id: 'cell_fracture', installed: true, enabled: false }] });
+  const st = parseCheckOutput(out); ok(st && st.enabled === 1, 'parse');
+  ok(parseCheckOutput('no status here') === null);
+  const flat = addonsByStage(PACK, st).flatMap((g) => g.addons);
+  ok(flat.find((a) => a.id === 'node_wrangler').state === 'on');
+  ok(flat.find((a) => a.id === 'cell_fracture').state === 'off');
+  ok(flat.find((a) => a.id === 'camera_shakify').state === 'unknown');
+  ok(flat.find((a) => a.id === 'mpm_grains').state === 'tool');
+  ok(packSummary(PACK, st).ok === false && packSummary(PACK).enabled === null);
+});
+t('add-on pack: install command quotes paths and stages', () => {
+  ok(installCommand() === 'python3 blender/addons/install_pack.py');
+  const c = installCommand({ script: '/a b/install_pack.py', profile: "/tmp/it's", only: ['camera', 'edit'] });
+  ok(c === "python3 '/a b/install_pack.py' --profile '/tmp/it'\\''s' --only camera,edit", c);
+});
+t('add-on pack: bundled Python scripts compile', () => {
+  const dir = path.join(ROOT, 'blender', 'addons');
+  for (const f of ['install_pack.py', 'check_pack.py', 'mpm_grains.py', 'mpm_to_blender.py']) {
+    ok(fs.existsSync(path.join(dir, f)), `missing ${f}`);
+    try { execFileSync('python3', ['-c', 'import ast,sys; ast.parse(open(sys.argv[1]).read())', path.join(dir, f)], { stdio: 'pipe' }); } catch (e) { throw new Error(`${f}: ${e.stderr}`); }
+  }
+  const dry = execFileSync('python3', [path.join(dir, 'install_pack.py'), '--dry-run', '--blender', '/bin/echo', '--only', 'edit'], { encoding: 'utf8' });
+  ok(dry.includes('extension install -s --enable power_sequencer,VSE_SRT_Subtitle_Importer_4_2_extension,') && !dry.includes('camera_shakify'), dry);
 });
 
 console.log(`\n${pass} passed, ${fail} failed.`);

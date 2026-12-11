@@ -1,0 +1,67 @@
+{
+  "name": "MIND Builder Pack",
+  "version": "1.0.0",
+  "updated": "2026-12-11",
+  "about": "Free, open-source Blender add-ons for the BlendIt loop: build the scene, simulate, camera, animate, render, then edit the real video in Blender's sequencer. All packages come from extensions.blender.org (GPL-compatible licenses only). Core add-ons ship inside Blender and only need enabling.",
+  "source": "Instagram DgyZunRtliN (Grain Operator, Kamran Waziir, Dec 11 2026), Dfz9cSYSCOe (NeDO + Tein camera editor), Chase AI beats editor, MPFB humans, MIND street and GT films.",
+  "blender_min": "5.2.0",
+  "repo": "blender_org",
+  "core": [
+    {"id": "node_wrangler", "stage": "build", "license": "GPL-2.0-or-later", "what": "Node shortcuts: preview any node, PBR texture setup in one click.", "when": "Any material or geometry-nodes work."},
+    {"id": "rigify", "stage": "animate", "license": "GPL-2.0-or-later", "what": "Auto rig for humans and animals.", "when": "Rig a character for posing or retargeting (MPFB humans use it)."},
+    {"id": "io_scene_gltf2", "stage": "build", "license": "Apache-2.0", "what": "glTF import/export.", "when": "Bring Sketchfab or three.js (BlendIt) assets in and out."},
+    {"id": "io_anim_bvh", "stage": "animate", "license": "GPL-2.0-or-later", "what": "BVH motion capture import.", "when": "Motion from video-motion-transfer or mocap files."}
+  ],
+  "extensions": [
+    {"id": "cell_fracture", "stage": "simulate", "license": "GPL-3.0-or-later", "what": "Voronoi fracture of any mesh into chunks.", "when": "Crumble, smash, can-crush and burst shots (free stand-in for Grain Operator's destruction presets).", "headless": "bpy.ops.object.add_fracture_cell_objects(source={'PARTICLE_OWN'}, source_limit=40)"},
+    {"id": "h_style_rbd_nodes", "stage": "simulate", "license": "GPL-3.0-or-later", "what": "Houdini-style rigid body destruction: fracture, bake, export.", "when": "Bigger destruction set-ups that need a baked result."},
+    {"id": "clothdrop_reborn", "stage": "simulate", "license": "GPL-3.0-or-later", "what": "One-click cloth drop onto objects.", "when": "Fast drapes (tablecloths, covers, flags). For garments on a moving body use the nedo sub-skill."},
+    {"id": "Cake_Particles", "stage": "simulate", "license": "GPL-3.0-or-later", "what": "Bakes particle simulations into keyframed objects.", "when": "Make a sim portable: keyframes survive export to glTF and BlendIt."},
+    {"id": "qfg_lab_52", "stage": "simulate", "license": "GPL-3.0-or-later", "what": "Field-driven physics and dynamics.", "when": "Swirl, attract and vortex motion over rigid or particle sims."},
+    {"id": "mpfb", "stage": "build", "license": "GPL-3.0-or-later", "what": "MakeHuman: real rigged, clothed humans.", "when": "Any person in a scene (see humans sub-skill). Never sphere blobs."},
+    {"id": "sapling_tree_gen", "stage": "build", "license": "GPL-3.0-or-later", "what": "Parametric trees with leaves, armature and wind.", "when": "Hero trees. For background trees follow the 1-tree method (sparse stand-ins)."},
+    {"id": "easy_tree", "stage": "build", "license": "GPL-3.0-or-later", "what": "One-click procedural trees.", "when": "Quick stand-in trees for previz."},
+    {"id": "scatter_objects", "stage": "build", "license": "GPL-2.0-or-later", "what": "Scatter object instances over a surface.", "when": "Rocks, debris, props on the ground."},
+    {"id": "PlaceHelper", "stage": "build", "license": "GPL-3.0-or-later", "what": "Place, align and scatter with snapping.", "when": "Set dressing by hand."},
+    {"id": "Bagapie", "stage": "build", "license": "GPL-3.0-or-later", "what": "50+ tools: scattering, ivy, random arrays, architecture.", "when": "Fast environment detail: ivy walls, fences, windows, arrays."},
+    {"id": "antlandscape", "stage": "build", "license": "GPL-2.0-or-later", "what": "Noise terrain and displacement.", "when": "Mountains, dunes, snowy passes."},
+    {"id": "gorani", "stage": "build", "license": "GPL-3.0-or-later", "what": "Urban site context: buildings, roads, terrain.", "when": "City blocks and streets for street films."},
+    {"id": "extra_mesh_objects", "stage": "build", "license": "GPL-3.0-or-later", "what": "Extra primitives (gears, pipes, gems, stairs).", "when": "Props without modeling."},
+    {"id": "bool_tool", "stage": "build", "license": "GPL-3.0-or-later", "what": "Quick boolean cuts for hard surface.", "when": "Signs, panels, car parts."},
+    {"id": "looptools", "stage": "build", "license": "GPL-2.0-or-later", "what": "Loop modeling tools (circle, relax, bridge).", "when": "Clean modeling fixes."},
+    {"id": "edit_mesh_tools", "stage": "build", "license": "GPL-2.0-or-later", "what": "Extra edit-mode tools.", "when": "Modeling."},
+    {"id": "curve_tools", "stage": "build", "license": "GPL-2.0-or-later", "what": "Bezier and NURBS curve tools.", "when": "Roads, cables, camera paths."},
+    {"id": "tissue", "stage": "build", "license": "GPL-3.0-or-later", "what": "Computational design: tessellate, patterns, weight tools.", "when": "Patterned surfaces, panels, organic lattices."},
+    {"id": "livery_helper", "stage": "build", "license": "MIT", "what": "Car livery creation and editing.", "when": "Sponsor decals on cars (MIND GT and street films)."},
+    {"id": "node_arrange", "stage": "build", "license": "GPL-3.0-or-later", "what": "Tidy node trees in one click.", "when": "After scripting node trees."},
+    {"id": "sun_position", "stage": "light", "license": "GPL-3.0-or-later", "what": "Real sun from place, date and time.", "when": "Golden-hour or exact-time lighting."},
+    {"id": "dynamic_sky", "stage": "light", "license": "GPL-3.0-or-later", "what": "Procedural sky with presets and night mode.", "when": "Fast sky and world lighting."},
+    {"id": "camera_shakify", "stage": "camera", "license": "GPL-3.0-or-later", "what": "Real captured camera shake on any camera.", "when": "Handheld, car-mount and impact shakes in previz so v2v keeps the feel."},
+    {"id": "handheld_loop", "stage": "camera", "license": "GPL-3.0-or-later", "what": "Loop-perfect procedural handheld motion.", "when": "Subtle handheld that loops cleanly."},
+    {"id": "add_camera_rigs", "stage": "camera", "license": "GPL-3.0-or-later", "what": "Dolly, crane and 2D camera rigs.", "when": "Real rig moves that match BlendIt templates."},
+    {"id": "dolly_zoom", "stage": "camera", "license": "GPL-3.0-or-later", "what": "Vertigo dolly-zoom.", "when": "The 'turn' beat in BlendIt beats."},
+    {"id": "camera_aspect_ratio_guides", "stage": "camera", "license": "GPL-3.0-or-later", "what": "Frames, safe areas, golden spiral, burn-in.", "when": "9:16 and 16:9 framing checks."},
+    {"id": "Physical_Motion_Blur", "stage": "camera", "license": "GPL-3.0-or-later", "what": "Shutter speed and angle controls.", "when": "Real-camera motion blur for car and action shots."},
+    {"id": "batch_camera_render", "stage": "render", "license": "GPL-3.0-or-later", "what": "Render many cameras in one go.", "when": "Per-shot renders from one scene."},
+    {"id": "export_camera_animation", "stage": "camera", "license": "GPL-2.0-or-later", "what": "Export cameras and markers to a Python script.", "when": "Move camera moves between Blender and BlendIt."},
+    {"id": "moveset", "stage": "animate", "license": "GPL-3.0-or-later", "what": "55 procedural animations for any humanoid rig.", "when": "Walk, run, idle, wave without mocap."},
+    {"id": "bulletproof_retarget", "stage": "animate", "license": "GPL-3.0-or-later", "what": "One-click retarget: Mixamo, Rigify and more.", "when": "Put mocap or Mixamo motion on MPFB humans."},
+    {"id": "animall", "stage": "animate", "license": "GPL-3.0-or-later", "what": "Keyframe mesh, lattice and curve data.", "when": "Animated shape changes."},
+    {"id": "power_sequencer", "stage": "edit", "license": "GPL-3.0-or-later", "what": "Video editing tools for the sequencer (VSE).", "when": "Cut the real v2v video inside Blender."},
+    {"id": "VSE_SRT_Subtitle_Importer_4_2_extension", "stage": "edit", "license": "GPL-3.0-or-later", "what": "SRT subtitles in and out of the VSE.", "when": "Captions, and BlendIt beats SRT on the edit timeline."},
+    {"id": "audio_trigger_lite", "stage": "edit", "license": "GPL-3.0-or-later", "what": "Drive any property from a BPM beat grid.", "when": "Cut and animate to the music beat."},
+    {"id": "BL_FastStart", "stage": "render", "license": "GPL-3.0-or-later", "what": "Fast-start MP4/MOV copy of renders.", "when": "Web and social uploads."},
+    {"id": "auto_track", "stage": "edit", "license": "GPL-2.0-or-later", "what": "Automatic motion tracking.", "when": "Match-move the real v2v video so 3D titles, logos or fixes stick to it."},
+    {"id": "pcam_solver", "stage": "edit", "license": "GPL-3.0-or-later", "what": "Pseudo 3D camera solve from 2D tracks.", "when": "Recover a camera from the real video for re-edits."},
+    {"id": "stop_motion_obj2", "stage": "simulate", "license": "GPL-3.0-or-later", "what": "Import OBJ sequences with caching.", "when": "Bring external sim caches (NeDO, MPM meshes) in as animation."}
+  ],
+  "own_tools": [
+    {"id": "mpm_grains", "stage": "simulate", "license": "Apache-2.0 (ours, uses Taichi Apache-2.0)", "what": "GPU MPM on Apple Metal: sand, snow, jello, mud, water. Bakes a point cache and imports it into Blender.", "when": "Sand pours, snow, goo, jello wobbles: the free stand-in for Grain Operator's PBD/MPM.", "path": "scripts/mpm_grains.py + scripts/mpm_to_blender.py"}
+  ],
+  "skipped": [
+    {"id": "iocgpoly_lip_sync", "why": "v2.3.2 ships Python 3.10/3.11 wheels only; Blender 5.3 runs Python 3.13, so it will not enable (tested Dec 11 2026). Re-check when it updates."}
+  ],
+  "paid_flagged": [
+    {"id": "grain_operator", "name": "Grain Operator (GOP)", "author": "Kamran Waziir", "license": "Paid, closed source", "where": ["https://superhivemarket.com/products/grain-operator-gop", "https://kamrankhanwazir.gumroad.com/l/grain-operator-blender-addon"], "what": "GPU PBD + MPM in Blender 5.2: sand, wet sand, snow, slime, goo, flesh, jello, concrete, metal, fluids, soft and rigid bodies, bending and denting; one-click presets (Tear Apart, Crumble, Pour, Sticky Pull, Can Crush, Footprint, Burst Creature); meshing, VDB dust, Alembic export.", "limits": "Trailer: Windows 64-bit + NVIDIA GTX 16 / RTX 20 or newer only, no Mac. The author says the Gumroad build also runs on Mac and Linux (Instagram comment, Dec 11 2026). Unverified.", "decision": "Not bought (pay only for unique tools). Free stand-ins: mpm_grains (our tool), Mantaflow fluids, rigid/soft body, cell_fracture. Anthony decides whether its one-click presets are worth buying."}
+  ]
+}

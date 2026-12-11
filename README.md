@@ -171,6 +171,36 @@ The scene contains:
 
 Replace the stand-ins with real models and render.
 
+## Blender add-ons (free MIND Builder Pack)
+
+BlendIt sets up **45 free, open-source Blender add-ons** for the whole loop: build (MPFB humans,
+Bagapie, Gorani city blocks, terrain, trees), simulate (Cell Fracture, RBD nodes, ClothDrop, particle
+baking), light, camera (Camera Shakify, camera rigs, dolly zoom, motion blur), animate (Rigify, Moveset,
+retargeting), render and **edit** (Power Sequencer, SRT subtitles, BPM beat grid, motion tracking), so
+you can cut the real video in Blender's sequencer. Every one comes from extensions.blender.org
+(GPL-compatible) or ships with Blender. Nothing paid is ever installed: paid add-ons are only listed.
+
+```bash
+npm run blendit -- addons list                  # what each one does and when to use it
+npm run blendit -- addons install               # install + enable in your Blender (5.2+), needs internet
+npm run blendit -- addons check --smoke         # which are enabled (also shown in the Add-ons tab)
+```
+
+The first install downloads about 40 packages: allow 5-10 minutes. The list lives in
+`blender/addons/pack.json`.
+
+**Sand, snow, jello, mud and water:** `blender/addons/mpm_grains.py` is a free GPU MPM simulator
+(Taichi, runs on Apple Metal, CUDA, Vulkan or CPU). It bakes a point cache that
+`mpm_to_blender.py` brings into Blender as an animated point cloud or meshed surface:
+
+```bash
+uv venv -p 3.12 ~/.cache/mind-mpm && uv pip install -p ~/.cache/mind-mpm/bin/python taichi numpy
+~/.cache/mind-mpm/bin/python blender/addons/mpm_grains.py --preset pour --material sand --collider sphere --out /tmp/sand
+blender -b --python blender/addons/mpm_to_blender.py -- --cache /tmp/sand --save sand.blend
+```
+
+Where this is going (render to real video and edit it in the same project): [docs/LOOP.md](docs/LOOP.md).
+
 ## Claude Code skill
 
 `skills/camera-control/SKILL.md` teaches an agent to use the command-line tool. It covers:
@@ -258,6 +288,8 @@ The code is split into:
 ## Credits
 
 Inspired by the idea of AI-video blockout editors: plan the camera in 3D first, then hand the video model a reference it can follow. Built by MIND (m-i-n-d.ai) with three.js, Vite and puppeteer-core.
+
+The Blender add-on pack installs other people's free add-ons from extensions.blender.org; each keeps its own license and authors (listed in `blender/addons/pack.json`). `mpm_grains.py` uses [Taichi](https://github.com/taichi-dev/taichi) (Apache-2.0) and the MLS-MPM method of Hu et al. 2018, with sand plasticity after Klar et al. 2016 and snow after Stomakhin et al. 2013.
 
 Background reading:
 - [Dreamina Seedance 2.5 3D blockout to video](https://dreamina.capcut.com/seedance/seedance-2-5-3d-blockout-to-video)

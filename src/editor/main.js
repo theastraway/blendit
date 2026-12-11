@@ -18,6 +18,8 @@ import { describeShot, buildPrompt, checkProject, pacing, exportSheet, estimateC
 import { buildFromSheet, validateSheet, slug, applySheetShots, setBeats } from '../core/sheet.js';
 import { INTENTS, parseTranscript, splitBeats, tagBeats, designShots, roughCut, shotsInBeat, beatAt } from '../core/beats.js';
 import { blenderScript } from '../core/blender.js';
+import { addonsByStage, installCommand, packSummary } from '../core/addons.js';
+import ADDON_PACK from '../../blender/addons/pack.json';
 import { subjectVisibility } from '../core/visibility.js';
 
 const $ = (s) => document.querySelector(s);
@@ -401,6 +403,7 @@ function refreshPanels(soft = false) {
   if (tab === 'notes') renderNotes();
   if (tab === 'prompt') renderPrompt();
   if (tab === 'beats') renderBeats();
+  if (tab === 'addons') renderAddons();
   if (!(editing && focused.closest('#left'))) renderWorldPanel();
 }
 function syncTopbar() {
@@ -558,6 +561,31 @@ function renderBeats() {
       <div class="hint">What happens</div><textarea data-bf="what" placeholder="what the viewer sees on this beat…">${esc(b.what || '')}</textarea>
       <div class="hint">Notes</div><textarea data-bf="notes" placeholder="change requests for this beat, one per line…">${esc((b.notes || []).map((n) => (typeof n === 'string' ? n : n.text)).join('\n'))}</textarea></div>`).join('')}`;
 }
+// Blender add-ons tab: the free MIND Builder Pack, grouped by stage, with live status from the helper.
+const addonsState = { data: null, loading: false, checking: false, failed: false };
+async function loadAddons(force = false) {
+  if (!app.helper || addonsState.loading || (!force && (addonsState.data || addonsState.failed))) return;
+  addonsState.loading = true;
+  try { addonsState.data = await api('/api/addons'); addonsState.failed = false; } catch { addonsState.failed = true; }
+  addonsState.loading = false;
+  if (activeTab() === 'addons') renderAddons();
+}
+function renderAddons() {
+  const el = $('#tab-addons');
+  const d = addonsState.data;
+  if (!d) loadAddons();
+  const stages = d ? d.stages : addonsByStage(ADDON_PACK);
+  const sm = d ? d.summary : packSummary(ADDON_PACK);
+  const st = d?.status;
+  const badge = (s) => ({ on: '<span class="ab on">on</span>', off: '<span class="ab off">off</span>', missing: '<span class="ab miss">not installed</span>', tool: '<span class="ab tool">BlendIt tool</span>' }[s] || '');
+  el.innerHTML = `<h3>Blender add-ons <span class="hint">${esc(sm.name)} ${esc(sm.version)} · ${sm.total} free</span></h3>
+    <div class="hint">Free, open-source add-ons BlendIt sets up in Blender for the whole loop: build, simulate, camera, render, then edit the real video in Blender's sequencer. Paid add-ons are listed, never installed.</div>
+    <div class="btnrow">${app.helper ? `<button data-act="addonsCheck">${addonsState.checking ? 'Checking Blender…' : 'Check Blender'}</button>` : ''}<button data-act="addonsCopy">Copy install command</button></div>
+    <div class="hint" id="addonsStatus">${st ? `Blender ${esc(st.blender)}: <b>${st.enabled}/${st.total}</b> enabled${st.ok ? '' : ' · run the install command'} · checked ${esc(new Date(st.checked).toLocaleString())}` : app.helper ? (d && !d.blender ? 'Blender not found on this machine.' : 'Not checked yet.') : 'Open BlendIt with npm start to check your Blender.'}</div>
+    ${stages.map((s) => `<div class="astage"><div class="ahead"><b>${esc(s.label)}</b> <span class="hint">${esc(s.hint)}</span></div>
+      ${s.addons.map((a) => `<div class="addon" title="${esc(a.when)}"><div><b>${esc(a.id)}</b> ${badge(a.state)}<span class="hint"> ${esc(a.license)}</span></div><div class="desc">${esc(a.what)}</div><div class="hint">When: ${esc(a.when)}</div></div>`).join('')}</div>`).join('')}
+    ${(d ? d.paid : ADDON_PACK.paid_flagged || []).map((p) => `<div class="issue warn"><b>Paid, not installed: ${esc(p.name)}</b> (${esc(p.author)})<small>${esc(p.decision)}</small></div>`).join('')}`;
+}
 function renderPrompt() {
   const el = $('#tab-prompt'); const p = app.p;
   const text = buildPrompt(p); const issues = checkProject(p); const pc = pacing(p);
@@ -607,6 +635,13 @@ document.addEventListener('click', (e) => {
     case 'beatImport': { const f = $('#transcriptFile'); f.onchange = async () => { const file = f.files[0]; if (file) importTranscript(await file.text(), file.name); }; f.click(); return; }
     case 'beatPaste': return modal(`<h2><span class="dot"></span>Paste a transcript</h2><p class="hint">SRT, VTT, Whisper JSON or plain text. Plain text gets estimated timings.</p><textarea id="pasteT" style="width:100%;height:220px"></textarea><div class="btnrow"><button data-m="go" class="accent">Cut into beats</button><button data-m="close">Cancel</button></div>`, (m) => { if (m === 'go') { const t = $('#pasteT').value; closeModal(); if (t.trim()) importTranscript(t, ''); } else closeModal(); });
     case 'beatRedesign': return redesignFromBeats();
+    case 'addonsCopy': { const cmd = addonsState.data?.install || installCommand(); navigator.clipboard?.writeText(cmd).then(() => toast('Install command copied'), () => toast(cmd)); return; }
+    case 'addonsCheck': {
+      if (addonsState.checking) return;
+      addonsState.checking = true; renderAddons(); toast('Checking Blender add-ons…');
+      api('/api/addons/check', { method: 'POST', body: '{}' }).then((r) => { toast(`${r.enabled}/${r.total} add-ons enabled in Blender ${r.blender}`); }, (e) => toast(`Check failed: ${e.message}`)).finally(() => { addonsState.checking = false; loadAddons(true); });
+      return;
+    }
     case 'beatApproveAll': (app.p.beats || []).forEach((b) => { b.approved = true; }); return app.commit('Approve beats');
   }
 });

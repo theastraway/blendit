@@ -95,6 +95,20 @@ try {
   ok('Beats tab: notes and approve save to the beat', edited.approved && edited.notes[0]?.text === 'tighter on the host', JSON.stringify(edited));
   await new Promise((r) => setTimeout(r, 800));
   await page.screenshot({ path: path.join(SCREENS, '08-beats-tab.png') });
+  // 8) Add-ons tab: the free Blender add-on pack by stage, with live status from the helper
+  await page.click('#tabs button[data-tab="addons"]');
+  await page.waitForFunction(() => document.querySelectorAll('#tab-addons .addon').length > 30, { timeout: 15000 });
+  await new Promise((r) => setTimeout(r, 800));
+  const ad = await page.evaluate(() => ({
+    visible: !document.querySelector('#tab-addons').hidden,
+    addons: document.querySelectorAll('#tab-addons .addon').length,
+    stages: [...document.querySelectorAll('#tab-addons .ahead b')].map((b) => b.textContent),
+    paid: document.querySelector('#tab-addons .issue.warn')?.textContent || '',
+    status: document.querySelector('#addonsStatus')?.textContent || '',
+  }));
+  ok('Add-ons tab: free pack listed by stage, paid one flagged', ad.visible && ad.addons >= 40 && ad.stages.length === 7 && ad.paid.includes('Grain Operator'), JSON.stringify({ ...ad, paid: ad.paid.slice(0, 40) }));
+  await page.evaluate(() => { document.querySelector('#tab-addons').scrollTop = 0; });
+  await page.screenshot({ path: path.join(SCREENS, '09-addons-tab.png') });
   ok('No page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (e) {
   ok('UI check ran', false, e.stack || e.message);

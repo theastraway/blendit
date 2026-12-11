@@ -25,6 +25,12 @@
 //   node tools/blendit.mjs render  <project.json> --real [--prime] [--res 1080P|720P] [--only b02] [--force]
 //                                  [--no-continuity] [--yes] [--max-usd 5]   real footage per beat (HappyWan edit via Kie);
 //                                  shows the cost first, sends only with BLENDIT_SEND=1 and --yes, never re-bills an unchanged beat
+//
+// Blender add-ons (the free MIND Builder Pack, see blender/addons/pack.json):
+//   node tools/blendit.mjs addons  [list]  [--stage camera]                     what each add-on does and when to use it
+//   node tools/blendit.mjs addons  install [--only camera,edit] [--profile dir] install + enable them in Blender (free only)
+//   node tools/blendit.mjs addons  check   [--profile dir] [--smoke]           which are enabled in Blender (exit 1 if any missing)
+//   node tools/blendit.mjs addons  paid                                         paid add-ons we flagged instead of buying
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -36,6 +42,7 @@ import { buildPrompt, checkProject, pacing, exportSheet, shotLines, estimateCost
 import { CAMERA_PRESETS, SPEED_PRESETS, applyCameraPreset, applySpeedPreset } from '../src/core/presets.js';
 import { blenderScript } from '../src/core/blender.js';
 import { findBlender } from '../server/paths.mjs';
+import { validatePack, addonsByStage, installCommand, parseCheckOutput, packSummary } from '../src/core/addons.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -271,6 +278,47 @@ switch (cmd) {
     printIssues(p);
     break;
   }
+  case 'addons': {
+    const dir = path.join(ROOT, 'blender', 'addons');
+    const pack = JSON.parse(fs.readFileSync(path.join(dir, 'pack.json'), 'utf8'));
+    const errs = validatePack(pack); if (errs.length) die(`pack.json: ${errs.join('; ')}`);
+    const sub = pos[0] || 'list';
+    const profile = flag('profile'); const only = flag('only');
+    const env = { ...process.env, ...(profile && profile !== true ? { BLENDER_USER_RESOURCES: path.resolve(profile) } : {}) };
+    const bl = findBlender();
+    if (sub === 'list') {
+      const stage = flag('stage');
+      for (const s of addonsByStage(pack)) {
+        if (stage && stage !== s.id) continue;
+        console.log(`\n${s.label.toUpperCase()}  (${s.hint})`);
+        for (const a of s.addons) console.log(`  ${a.id.padEnd(40)} ${a.license.padEnd(18)} ${a.what}\n  ${''.padEnd(40)} when: ${a.when}`);
+      }
+      const sm = packSummary(pack); console.log(`\n${sm.name} ${sm.version}: ${sm.total} free add-ons + ${sm.tools} own tool(s). Paid, not installed: ${sm.paidFlagged.join(', ') || 'none'}.`);
+      console.log(`Install: ${installCommand({ only: only && only !== true ? only.split(',') : null })}`);
+    } else if (sub === 'paid') {
+      for (const p of pack.paid_flagged || []) console.log(`${p.name} (${p.author}): ${p.license}\n  ${p.what}\n  limits: ${p.limits}\n  ${p.decision}\n  ${p.where.join('  ')}`);
+    } else if (sub === 'install') {
+      const a = [path.join(dir, 'install_pack.py')];
+      if (bl) a.push('--blender', bl);
+      if (profile && profile !== true) a.push('--profile', path.resolve(profile));
+      if (only && only !== true) a.push('--only', only);
+      try { execFileSync('python3', a, { stdio: 'inherit' }); } catch (e) { process.exit(e.status || 1); }
+    } else if (sub === 'check') {
+      if (!bl) die('Blender not found. Set BLENDER=/path/to/blender.');
+      const a = ['-b', '--python', path.join(dir, 'check_pack.py'), '--', '--pack', path.join(dir, 'pack.json')];
+      if (flag('smoke')) a.push('--smoke');
+      let out = '';
+      try { out = execFileSync(bl, a, { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 << 20 }); } catch (e) { out = e.stdout || ''; }
+      const st = parseCheckOutput(out); if (!st) die('Blender did not report a pack status.');
+      for (const s of addonsByStage(pack, st)) for (const x of s.addons) if (x.kind !== 'tool') console.log(`${x.state === 'on' ? 'OK ' : x.state.toUpperCase().padEnd(3)} ${s.id.padEnd(9)} ${x.id}`);
+      for (const [k, v] of Object.entries(st.smoke || {})) console.log(`SMOKE ${k}: ${v}`);
+      console.log(`${st.enabled}/${st.total} enabled on Blender ${st.blender}`);
+      fs.mkdirSync(path.join(ROOT, '.cache'), { recursive: true });
+      fs.writeFileSync(path.join(ROOT, '.cache', 'addons-status.json'), JSON.stringify({ ...st, checked: new Date().toISOString() }, null, 1));
+      if (!st.ok) process.exit(1);
+    } else die('addons: list | install | check | paid');
+    break;
+  }
   case 'presets':
     console.log('Camera templates:');
     for (const p of CAMERA_PRESETS) console.log(`  ${p.id.padEnd(22)} ${p.group.padEnd(6)} ${p.hint}`);
@@ -278,5 +326,5 @@ switch (cmd) {
     for (const s of SPEED_PRESETS) console.log(`  ${s.id.padEnd(22)} ${JSON.stringify(s.profile)}`);
     break;
   default:
-    console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 15).map((l) => l.replace(/^\/\/ ?/, '')).join('\n'));
+    console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 40).map((l) => l.replace(/^\/\/ ?/, '')).join('\n'));
 }
