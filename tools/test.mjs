@@ -12,6 +12,7 @@ import { subjectVisibility } from '../src/core/visibility.js';
 import { roadMeshes, smoothPath } from '../src/core/roads.js';
 import { validateSheet, buildFromSheet } from '../src/core/sheet.js';
 import { blenderScript } from '../src/core/blender.js';
+import { kieRequest, kieUpload, kieCreate, parseUpload, parseCreate, parseRecord, KIE_UPLOAD } from '../server/kie.mjs';
 import { parseTranscript, splitBeats, tagBeats, beatSheet, roughCut, beatFingerprint, normalizeBeats } from '../src/core/beats.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -258,6 +259,65 @@ t('beats: Blender export carries beat markers and ranges', () => {
   const py = blenderScript(p);
   ok(py.includes('blendit_beats.txt') && /"beat": ?true/.test(py), 'beat markers in DATA');
   ok(py.includes("'--beat'"), 'per-beat frame range flag');
+});
+
+// ---- Kie.ai HappyWan request shape, checked against responses captured from the live run on
+// 2026-12-11 (happywan/video-prime edit, task d93b296c..., 257.6 credits). No network here.
+const kfx = (n) => JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/fixtures/kie', n), 'utf8'));
+async function ta(name, fn) {
+  try { await fn(); pass++; console.log(`ok   ${name}`); } catch (e) { fail++; console.log(`FAIL ${name}\n     ${e.message}`); }
+}
+
+t('kie: edit request matches the body Kie accepted live', () => {
+  const acc = kfx('accepted-request.json');
+  const r = kieRequest({ prompt: acc.input.prompt, model: 'happywan/video-prime', mode: 'edit', resolution: '1080p', seconds: 3, aspect: '16:9', videoUrl: acc.input.reference_video_urls[0] });
+  ok(r.url === 'https://api.kie.ai/api/v1/jobs/createTask' && r.method === 'POST');
+  ok(JSON.stringify(r.body.model) === JSON.stringify(acc.model), `model ${r.body.model}`);
+  for (const k of Object.keys(acc.input)) ok(JSON.stringify(r.body.input[k]) === JSON.stringify(acc.input[k]), `input.${k}: ${JSON.stringify(r.body.input[k])} vs ${JSON.stringify(acc.input[k])}`);
+  ok(Object.keys(r.body.input).length === Object.keys(acc.input).length, 'no extra input fields');
+});
+
+t('kie: reference mode clamps duration and keeps the aspect; unknown models fall back', () => {
+  const r = kieRequest({ prompt: 'x', mode: 'reference', seconds: 90, aspect: '9:16', model: 'happywan/nope' });
+  ok(r.body.input.reference_task_type === 'reference' && r.body.input.duration === 45 && r.body.input.aspect_ratio === '9:16');
+  ok(r.body.model === 'happywan/video');
+  ok(kieRequest({ seconds: 1 }).body.input.duration === 2);
+  ok(!JSON.stringify(kieRequest({})).match(/Bearer [A-Za-z0-9]{16}/), 'no real key in the dry-run request');
+});
+
+t('kie: parse live upload, createTask and recordInfo responses', () => {
+  ok(parseUpload(200, kfx('upload.json')) === 'https://tempfile.redpandaai.co/kieai/000000/blendit/blockout.mp4');
+  const c = parseCreate(200, kfx('createTask.json')); ok(c.ok && c.taskId === 'd93b296c1cb32bd776fc7243d18d3982');
+  const rec = parseRecord(kfx('recordInfo.json'));
+  ok(rec.state === 'success' && rec.done && rec.urls.length === 1 && /\.mp4$/.test(rec.urls[0]) && rec.credits === 257.6 && rec.model === 'happywan/video-prime');
+  const w = parseRecord({ code: 200, data: { state: 'generating', resultJson: '' } }); ok(!w.done && w.urls.length === 0);
+  const f = parseRecord({ code: 200, data: { state: 'fail', failMsg: 'bad input' } }); ok(f.done && f.error === 'bad input');
+});
+
+t('kie: HTTP 200 with an error code is still an error', () => {
+  let threw = false; try { parseUpload(200, { code: 401, msg: 'Unauthorized', data: null }); } catch (e) { threw = /401/.test(e.message); } ok(threw, 'upload 401');
+  const c = parseCreate(200, { code: 402, msg: 'Credits insufficient' }); ok(!c.ok && c.code === 402 && /Credits/.test(c.error));
+  ok(!parseCreate(200, { code: 422, msg: 'bad', data: null }).ok);
+});
+
+await ta('kie: upload sends multipart with the file name and bearer key', async () => {
+  let seen;
+  const fakeFetch = async (url, init) => { seen = { url, init }; return { status: 200, json: async () => kfx('upload.json') }; };
+  const url = await kieUpload(fakeFetch, { bytes: Buffer.from('mp4'), name: '/tmp/x/livetest-ab12cd34.mp4', key: 'k-test' });
+  ok(url.startsWith('https://tempfile.redpandaai.co/'));
+  ok(seen.url === KIE_UPLOAD && seen.init.method === 'POST' && seen.init.headers.authorization === 'Bearer k-test');
+  const fd = seen.init.body; ok(fd.get('uploadPath') === 'blendit' && fd.get('fileName') === 'livetest-ab12cd34.mp4' && fd.get('file').name === 'livetest-ab12cd34.mp4');
+});
+
+await ta('kie: createTask posts the JSON body and returns the task id', async () => {
+  let seen;
+  const fakeFetch = async (url, init) => { seen = { url, init }; return { status: 200, json: async () => kfx('createTask.json') }; };
+  const req = kieRequest({ prompt: 'p', model: 'happywan/video-prime', mode: 'edit', videoUrl: 'https://u/v.mp4' });
+  const out = await kieCreate(fakeFetch, { request: req, key: 'k-test' });
+  ok(out.ok && out.taskId === 'd93b296c1cb32bd776fc7243d18d3982');
+  ok(seen.init.headers.authorization === 'Bearer k-test' && JSON.parse(seen.init.body).model === 'happywan/video-prime');
+  const bad = await kieCreate(async () => ({ status: 200, json: async () => ({ code: 402, msg: 'Credits insufficient' }) }), { request: req, key: 'k' });
+  ok(!bad.ok && bad.code === 402);
 });
 
 console.log(`\n${pass} passed, ${fail} failed.`);

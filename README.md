@@ -200,6 +200,8 @@ A real, paid request needs both of the following, set up by you:
 
 Even with both set, the editor asks you to confirm the price before it sends. The key is read only by the local helper. It is never sent to the browser and never printed.
 
+The request path was verified live on 2026-12-11: the helper uploads the MP4 to Kie's file upload (`kieai.redpandaai.co/api/file-stream-upload`, under a unique file name), then calls `createTask` on `happywan/video-prime` in edit mode (`reference_task_type: "edit"`, `duration: -1`, `aspect_ratio: "adaptive"`). A 3 s edit at 1080P cost 257.6 credits and finished in about 2 minutes. `GET /api/generate/<taskId>` returns `state`, `urls` and `credits`. The request and response shapes live in `server/kie.mjs`, and the captured responses in `tools/fixtures/kie/` are checked by `npm test`.
+
 ![Dialogue example, depth look and notes](docs/screens/04-dialogue-depth-look-notes.png)
 
 ## Shortcuts

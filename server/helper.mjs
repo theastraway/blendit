@@ -12,14 +12,13 @@ import { findFfmpeg, findBlender, findChrome } from './paths.mjs';
 import { estimateCost } from '../src/core/describe.js';
 import { blenderScript } from '../src/core/blender.js';
 import { normalizeProject } from '../src/core/model.js';
+import { KIE, kieRequest, kieUpload, kieCreate, parseRecord } from './kie.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WEB = path.join(ROOT, 'web-dist');
 const PROJECTS = path.resolve(process.env.BLENDIT_PROJECTS || path.join(ROOT, 'projects'));
 const EXAMPLES = path.join(ROOT, 'examples');
 const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
-const KIE = 'https://api.kie.ai';
-const KIE_UPLOAD = 'https://kieai.redpandaai.co/api/file-stream-upload';
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.mp4': 'video/mp4', '.txt': 'text/plain; charset=utf-8', '.py': 'text/x-python; charset=utf-8', '.blend': 'application/octet-stream', '.ico': 'image/x-icon', '.woff2': 'font/woff2' };
 const EXPORT_OK = /^(sheet\.json|prompt\.txt|frames\.png|export_scene\.py|project\.json|[a-z0-9_-]{1,40}\.(png|txt|json|py))$/i;
@@ -85,22 +84,7 @@ function writeFrame(job, buf) { return new Promise((resolve) => { job.frames++; 
 const temp = new Map();
 export function registerTemp(project) { const id = crypto.randomBytes(6).toString('hex'); temp.set(id, project); return `/api/temp/${id}`; }
 
-// ---------------- generate (Kie.ai HappyWan) ----------------
-function kieRequest({ prompt, model = 'happywan/video', mode = 'reference', resolution = '480P', seconds = 10, aspect = '16:9', videoUrl = '<uploaded blockout url>' }) {
-  const input = { prompt, reference_video_urls: [videoUrl], reference_task_type: mode === 'edit' ? 'edit' : 'reference', resolution: String(resolution).toUpperCase(), aspect_ratio: mode === 'edit' ? 'adaptive' : aspect, duration: mode === 'edit' ? -1 : Math.max(2, Math.min(45, Math.round(seconds))), audio: false };
-  const body = { model, input };
-  return { method: 'POST', url: `${KIE}/api/v1/jobs/createTask`, headers: { authorization: 'Bearer <KIE_API_KEY>', 'content-type': 'application/json' }, body };
-}
-async function kieUpload(file, key) {
-  const fd = new FormData();
-  fd.append('file', new Blob([fs.readFileSync(file)], { type: 'video/mp4' }), path.basename(file));
-  fd.append('uploadPath', 'blendit');
-  const r = await fetch(KIE_UPLOAD, { method: 'POST', headers: { authorization: `Bearer ${key}` }, body: fd });
-  const j = await r.json().catch(() => ({}));
-  const url = j?.data?.downloadUrl || j?.data?.fileUrl || j?.data?.url;
-  if (!r.ok || !url) throw new Error(`Upload failed (${r.status}): ${j?.msg || 'no URL returned'}`);
-  return url;
-}
+// Generate (Kie.ai HappyWan): request shapes and parsing live in ./kie.mjs.
 
 // ---------------- router ----------------
 async function handle(req, res, opts) {
@@ -179,17 +163,19 @@ async function handle(req, res, opts) {
     if (b.dryRun || !sendEnabled()) return json(res, 200, { dryRun: true, reason: sendEnabled() ? 'dry run requested' : 'BLENDIT_SEND is not 1, so no paid call was made', estimate: est, request });
     const key = kieKey(); if (!key) return json(res, 400, { error: 'No Kie key: set KIE_API_KEY or add Keychain item blendit-kie' });
     if (!b.video || !fs.existsSync(b.video) || !path.resolve(b.video).startsWith(PROJECTS)) return json(res, 400, { error: 'Render the blockout MP4 first' });
-    const videoUrl = await kieUpload(b.video, key);
-    const real = kieRequest({ ...b, videoUrl });
-    const r = await fetch(real.url, { method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' }, body: JSON.stringify(real.body) });
-    const j = await r.json().catch(() => ({}));
-    return json(res, r.ok ? 200 : 502, { dryRun: false, estimate: est, status: r.status, taskId: j?.data?.taskId, response: j });
+    let videoUrl;
+    // Kie overwrites same-name files under one upload path, so every upload gets a unique name.
+    const upName = `${NAME_OK.test(b.name || '') ? b.name : 'blockout'}-${crypto.randomBytes(4).toString('hex')}.mp4`;
+    try { videoUrl = await kieUpload(fetch, { bytes: fs.readFileSync(b.video), name: upName, key }); } catch (e) { return json(res, 502, { dryRun: false, estimate: est, error: e.message }); }
+    const out = await kieCreate(fetch, { request: kieRequest({ ...b, videoUrl }), key });
+    return json(res, out.ok ? 200 : 502, { dryRun: false, estimate: est, status: out.status, taskId: out.taskId, error: out.error, response: out.response });
   }
   if ((mm = /^\/api\/generate\/([A-Za-z0-9_-]+)$/.exec(p)) && m === 'GET') {
     if (!sendEnabled()) return json(res, 200, { dryRun: true, note: 'Polling is off in dry-run mode.' });
     const key = kieKey(); if (!key) return json(res, 400, { error: 'No Kie key' });
     const r = await fetch(`${KIE}/api/v1/jobs/recordInfo?taskId=${encodeURIComponent(mm[1])}`, { headers: { authorization: `Bearer ${key}` } });
-    return json(res, r.status, await r.json().catch(() => ({})));
+    const j = await r.json().catch(() => ({}));
+    return json(res, r.status, { ...parseRecord(j), response: j });
   }
   if (p.startsWith('/api/')) return json(res, 404, { error: 'Unknown route' });
 
