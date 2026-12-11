@@ -69,7 +69,9 @@ export function bakeForBlender(p, opts = {}) {
   }
   const markers = p.shots.map((sh, i) => ({ name: `${i + 1} ${presetLabel(sh)}${sh.cut || i === 0 ? '' : ' (cont.)'}`, frame: Math.round(sh.start * fps) + 1 }));
   // Beats: their own markers (B03 Reveal: "first words…") and frame ranges, so Blender can render one beat.
-  const beats = (p.beats || []).map((b) => ({ id: b.id, intent: b.intent, text: b.text || '', what: b.what || '', start: Math.round(b.start * fps) + 1, end: Math.max(Math.round(b.start * fps) + 1, Math.round(b.end * fps)) }));
+  // same tiling as render --beats (reedit.js beatFrames): a beat owns the frames whose time falls inside it
+  const fr = (t) => Math.max(0, Math.ceil(t * fps - 1e-6));
+  const beats = (p.beats || []).map((b) => ({ id: b.id, intent: b.intent, text: b.text || '', what: b.what || '', start: fr(b.start) + 1, end: Math.max(fr(b.start) + 1, fr(b.end)) }));
   for (const b of beats) markers.push({ name: `${b.id.toUpperCase()} ${b.intent}${b.text ? `: ${b.text.split(/\s+/).slice(0, 5).join(' ')}` : ''}`.slice(0, 63), frame: b.start, beat: true });
   return {
     title: p.title || p.name, fps, frames, resolution: res,

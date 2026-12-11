@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { findChrome, findFfmpeg } from './paths.mjs';
 import { startServer, registerTemp } from './helper.mjs';
 import { normalizeProject } from '../src/core/model.js';
-import { beatFingerprint } from '../src/core/beats.js';
+import { beatFrames, beatFrameHash } from '../src/core/reedit.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -23,7 +23,15 @@ export async function openRenderPage({ project, look = 'grey' }) {
   const src = registerTemp(project);
   await page.goto(`http://127.0.0.1:${port}/?render=${encodeURIComponent(src)}&look=${look}`, { waitUntil: 'load' });
   await page.waitForFunction('window.__blenditReady === true && !!window.__blendit', { timeout: 30000 });
-  const close = async () => { await browser.close(); server.close(); };
+  // browser.close() can hang when the machine is very busy (seen at load 180, Dec 11 2026): give it 10 s,
+  // then kill Chrome, so a finished render never stalls before the join.
+  const close = async () => {
+    const proc = browser.process();
+    const done = await Promise.race([browser.close().then(() => true, () => false), new Promise((r) => setTimeout(() => r(false), 10000))]);
+    if (!done && proc && proc.exitCode === null) { try { proc.kill('SIGKILL'); } catch {} }
+    server.closeAllConnections?.();
+    server.close();
+  };
   return { page, close, port };
 }
 
@@ -57,10 +65,10 @@ export async function renderBeats({ projectFile, project, outDir, only = null, w
   const manFile = path.join(dir, 'manifest.json');
   const man = fs.existsSync(manFile) ? JSON.parse(fs.readFileSync(manFile, 'utf8')) : {};
   const fps = p.fps; const extra = `${width}|${look}`;
-  // Frame ranges tile the clip exactly: each beat owns [round(start*fps), round(end*fps)).
+  // Frame ranges tile the clip exactly: each beat owns the frames whose time falls inside it.
   const plan = beats.map((b) => {
-    const f0 = Math.round(b.start * fps), f1 = Math.round(b.end * fps);
-    const file = path.join(dir, `${b.id}.mp4`); const hash = beatFingerprint(p, b, extra);
+    const { f0, f1 } = beatFrames(p, b);
+    const file = path.join(dir, `${b.id}.mp4`); const hash = beatFrameHash(p, b, extra); // exact: neighbours of an edit are reused
     const fresh = !force && man[b.id]?.hash === hash && man[b.id]?.f0 === f0 && man[b.id]?.f1 === f1 && fs.existsSync(file);
     const wanted = !only || only.includes(b.id);
     return { b, f0, f1, file, hash, render: f1 > f0 && wanted && !fresh, missing: !fs.existsSync(file) };

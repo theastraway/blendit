@@ -2,6 +2,7 @@
 // one beat, what a beat costs, and the plan of which beats need a paid pass. No network, no files.
 import { estimateCost, ref } from './describe.js';
 import { beatFingerprint } from './beats.js';
+import { beatFrameHash } from './reedit.js';
 
 /** HappyWan rejects reference videos shorter than this, so short beats are padded and trimmed back. */
 export const MIN_REF_SECONDS = 2;
@@ -47,19 +48,29 @@ export function beatCost(beat, { model = 'happywan/video', resolution = '480P' }
  * continuity frame is deliberately NOT part of it: re-doing one beat must not re-bill its neighbours.
  */
 export function realMaterial(p, beat, { model, resolution, prompt, width, look }) {
+  // v2: the beat's exact frame hash (every frame it owns: camera, lens, focus, every object), so a change
+  // in one beat never changes a neighbour's key. v1 used a fingerprint of nearby camera keys (+-0.5 s),
+  // which also invalidated the beats on either side of an edit.
+  return JSON.stringify({ v: 2, beat: beatFrameHash(p, beat, `${width}|${look}`), prompt, model, resolution });
+}
+
+/** The v1 material, so clips made before v2 still count as cached (realPlan `legacyKeys`). */
+export function realMaterialV1(p, beat, { model, resolution, prompt, width, look }) {
   return JSON.stringify({ v: 1, beat: beatFingerprint(p, beat, `${width}|${look}`), prompt, model, resolution });
 }
 
 /**
- * Which beats need a paid pass. `manifest` is real/manifest.json; `keys` maps beat id -> cache key;
+ * Which beats need a paid pass. `manifest` is real/manifest.json; `keys` maps beat id -> cache key
+ * (`legacyKeys`: the v1 key, still accepted for clips made before v2);
  * `exists(file)` says whether a clip is on disk.
  */
-export function realPlan(p, { manifest = {}, keys, only = null, force = false, model, resolution, exists = () => true, fileFor }) {
+export function realPlan(p, { manifest = {}, keys, legacyKeys = {}, only = null, force = false, model, resolution, exists = () => true, fileFor }) {
   const rows = (p.beats || []).filter((b) => b.end - b.start > 1e-3).map((b) => {
     const key = keys[b.id];
     const m = manifest[b.id];
-    const cached = !force && m?.key === key && m?.status === 'done' && exists(fileFor(b));
-    const pending = !force && m?.key === key && m?.status === 'pending' && !!m.taskId;
+    const same = m && (m.key === key || (legacyKeys[b.id] && m.key === legacyKeys[b.id]));
+    const cached = !force && same && m?.status === 'done' && exists(fileFor(b));
+    const pending = !force && same && m?.status === 'pending' && !!m.taskId;
     const wanted = !only || only.includes(b.id);
     const cost = beatCost(b, { model, resolution });
     const action = cached ? 'cached' : !wanted ? 'skip' : pending ? 'resume' : 'send';
