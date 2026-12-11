@@ -1,0 +1,19 @@
+1
+00:00:00,000 --> 00:00:03,100
+Most people edit videos the slow way. Here's the problem.
+
+2
+00:00:03,400 --> 00:00:07,800
+They render the whole thing before they know if the timing even works, and that wastes hours!
+
+3
+00:00:08,600 --> 00:00:12,000
+So first, we cut the talk into beats. Each beat is one idea.
+
+4
+00:00:12,300 --> 00:00:16,500
+Then we design a camera move for every beat, and only re-render the beat we change.
+
+5
+00:00:17,000 --> 00:00:20,500
+Look at the result. Download BlendIt free, link in the description.

@@ -12,11 +12,22 @@
 //   node tools/blendit.mjs render  <project.json> [--out f.mp4] [--frames|--stills] [--width 1280]   MP4, key-frame sheet, or one still per shot (needs Chrome)
 //   node tools/blendit.mjs cost    <seconds> [--res 480P|720P|1080P] [--prime] [--ref seconds]
 //   node tools/blendit.mjs presets                                             list camera templates and speed ramps
+//
+// Beats (cut a talk or a reference video into story beats, then design the shots from them):
+//   node tools/blendit.mjs beats   <transcript.srt|.vtt|.json|.txt | video.mp4> [--video ref.mp4] [--sheet base.sheet.json]
+//                                  [--out story.sheet.json] [--build dir] [--title t] [--min 1.6] [--target 3.6] [--max 7]
+//   node tools/blendit.mjs cuts    <video>                                     scene cuts and pauses (ffmpeg)
+//   node tools/blendit.mjs transcribe <video|audio> [--out words.json]        local speech-to-text with word timings
+//   node tools/blendit.mjs beat    <project.json> --id b03 [--intent reveal] [--what "..."] [--note "..."] [--approve|--unapprove]
+//   node tools/blendit.mjs redesign <project.json>                            re-design every shot from the beats
+//   node tools/blendit.mjs render  <project.json> --beats [--only b02,b05] [--force]   one clip per beat, reused when unchanged
+//   node tools/blendit.mjs render  <project.json> --storyboard                 two stills per beat with words and notes
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { buildFromSheet, validateSheet, slug } from '../src/core/sheet.js';
+import { buildFromSheet, validateSheet, slug, applySheetShots, setBeats } from '../src/core/sheet.js';
+import { parseTranscript, splitBeats, tagBeats, beatSheet, designShots, roughCut, beatLines, INTENTS } from '../src/core/beats.js';
 import { normalizeProject } from '../src/core/model.js';
 import { buildPrompt, checkProject, pacing, exportSheet, shotLines, estimateCost } from '../src/core/describe.js';
 import { CAMERA_PRESETS, SPEED_PRESETS, applyCameraPreset, applySpeedPreset } from '../src/core/presets.js';
@@ -40,6 +51,13 @@ function load(file) {
 function die(msg) { console.error(msg); process.exit(2); }
 function save(file, p) { fs.writeFileSync(file, JSON.stringify(p, null, 1)); }
 
+function printBeats(p, only) {
+  for (const l of beatLines(p)) {
+    if (only && l.id !== only) continue;
+    const notes = (l.notes || []).map((n) => (typeof n === 'string' ? n : n.text)).join(' | ');
+    console.log(`${l.id}  ${l.start.toFixed(1)}-${l.end.toFixed(1)} s  ${l.intent}${l.approved ? ' (approved)' : ''}  shot ${l.shots.join(',')}: ${l.text}${l.what ? `  [what: ${l.what}]` : ''}${notes ? `  [notes: ${notes}]` : ''}`);
+  }
+}
 function printIssues(p) {
   const issues = checkProject(p);
   const pc = pacing(p);
@@ -81,7 +99,12 @@ switch (cmd) {
   }
   case 'prompt': console.log(buildPrompt(load(pos[0]).project)); break;
   case 'sheet': console.log(JSON.stringify(exportSheet(load(pos[0]).project), null, 1)); break;
-  case 'describe': for (const l of shotLines(load(pos[0]).project)) console.log(`${l.index}. (${l.start.toFixed(1)}-${l.end.toFixed(1)} s) ${l.label}: ${l.camera}`); break;
+  case 'describe': {
+    const { project: p } = load(pos[0]);
+    for (const l of shotLines(p)) console.log(`${l.index}. (${l.start.toFixed(1)}-${l.end.toFixed(1)} s) ${l.label}: ${l.camera}`);
+    if (p.beats?.length) { console.log('\nBeats:'); printBeats(p); }
+    break;
+  }
   case 'apply': {
     const { project: p } = load(pos[0]);
     const si = Number(flag('shot', 1)) - 1;
@@ -119,18 +142,109 @@ switch (cmd) {
     break;
   }
   case 'render': {
-    const { renderProject } = await import('../server/render.mjs');
+    const { renderProject, renderBeats } = await import('../server/render.mjs');
     const file = path.resolve(pos[0]);
-    const frames = !!flag('frames'), stills = !!flag('stills');
-    const out = path.resolve(flag('out') || path.join(path.dirname(file), stills ? 'stills.png' : frames ? 'frames.png' : 'blockout.mp4'));
+    if (flag('beats')) {
+      const t0 = Date.now();
+      const only = typeof flag('only') === 'string' ? flag('only').split(',').map((x) => x.trim().toLowerCase()) : null;
+      const res = await renderBeats({ projectFile: file, outDir: path.resolve(flag('out') || path.dirname(file)), only, force: !!flag('force'), width: Number(flag('width', 1280)), look: flag('look') || 'grey', onBeat: (b, n, ms) => console.log(`  ${b.id}  ${n} frames  ${(ms / 1000).toFixed(1)} s`) });
+      console.log(`Rendered ${res.rendered.length} beat(s)${res.rendered.length ? ` (${res.rendered.join(', ')})` : ''}, reused ${res.reused.length}. Joined ${res.frames} frames -> ${res.out} (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+      process.exit(0);
+    }
+    const frames = !!flag('frames'), stills = !!flag('stills'), storyboard = !!flag('storyboard');
+    const out = path.resolve(flag('out') || path.join(path.dirname(file), storyboard ? 'storyboard.png' : stills ? 'stills.png' : frames ? 'frames.png' : 'blockout.mp4'));
     const t0 = Date.now();
-    const res = await renderProject({ projectFile: file, out, frames, stills, width: Number(flag('width', 1280)), look: flag('look') || 'grey', onProgress: (i, n) => process.stdout.write(`\r  frame ${i}/${n}`) });
+    const res = await renderProject({ projectFile: file, out, frames, stills, storyboard, width: Number(flag('width', 1280)), look: flag('look') || 'grey', onProgress: (i, n) => process.stdout.write(`\r  frame ${i}/${n}`) });
     console.log(`\nWrote ${res.out} (${res.frames} frames, ${((Date.now() - t0) / 1000).toFixed(1)} s)`);
     process.exit(0);
   }
   case 'cost': {
     const e = estimateCost({ seconds: Number(pos[0] || 10), resolution: flag('res', '480P'), model: flag('prime') ? 'happywan/video-prime' : 'happywan/video', refSeconds: Number(flag('ref', 0)) });
     console.log(`${e.model} ${e.resolution}: ${e.seconds} s output + ${e.refSeconds} s reference = ${e.credits} credits (about $${e.usd}). Estimate only; nothing was sent.`);
+    break;
+  }
+  case 'beats': {
+    const src = pos[0]; if (!src) die('Give a transcript (SRT, VTT, Whisper JSON, text) or a video.');
+    const media = await import('../server/media.mjs');
+    let transcript, name = path.basename(src), videoFile = flag('video');
+    if (media.MEDIA_EXT.test(src)) {
+      videoFile = videoFile || src;
+      console.log(`Transcribing ${name} locally…`);
+      try { transcript = media.transcribe(src); } catch (e) {
+        console.log(e.message.split('\n')[0]);
+        console.log('Falling back to pauses in the audio (one beat per spoken phrase, no words).');
+        transcript = null;
+      }
+    } else transcript = fs.readFileSync(src, 'utf8');
+    let cuts = [], duration;
+    if (videoFile && typeof videoFile === 'string') {
+      const det = media.detectCuts(videoFile); cuts = det.cuts; duration = det.duration;
+      console.log(`Reference: ${path.basename(videoFile)}, ${duration} s, ${cuts.length} scene cut(s), ${det.pauses.length} pause(s).`);
+      if (!transcript) transcript = { words: media.wordsFromPauses(det).map((x) => ({ word: x.w, start: x.start, end: x.end })) };
+    }
+    const { words, source } = parseTranscript(transcript, name);
+    if (!words.length) die('No words found in the transcript.');
+    const beats = splitBeats(words, { cuts, duration, min: Number(flag('min', 1.6)), target: Number(flag('target', 3.6)), max: Number(flag('max', 7)) });
+    const base = typeof flag('sheet') === 'string' ? JSON.parse(fs.readFileSync(flag('sheet'), 'utf8')) : null;
+    const sheet = beatSheet(beats, { base, words, title: typeof flag('title') === 'string' ? flag('title') : base?.title || path.basename(src).replace(/\.[^.]+$/, '') });
+    const errs = validateSheet(sheet); if (errs.length) die('Beat sheet is not valid:\n - ' + errs.join('\n - '));
+    const outFile = path.resolve(typeof flag('out') === 'string' ? flag('out') : src.replace(/(\.[^./]+)?$/, '.beats.sheet.json'));
+    fs.writeFileSync(outFile, JSON.stringify(sheet, null, 1));
+    const rc = roughCut(words);
+    console.log(`${words.length} words (${source}) -> ${sheet.beats.length} beats, ${sheet.shots.length} shots, ${sheet.beats[sheet.beats.length - 1].end} s.`);
+    if (rc.fillers.length || rc.gaps.length) console.log(`Rough cut: ${rc.fillers.length} filler word(s) and ${rc.gaps.length} long pause(s), about ${rc.removable} s you could trim.`);
+    for (const b of sheet.beats) console.log(`  ${b.id}  ${b.start.toFixed(1).padStart(5)}-${b.end.toFixed(1).padEnd(5)} ${b.intent.padEnd(8)} ${b.energy.padEnd(4)} ${b.text.slice(0, 70)}`);
+    const shown = (f) => (path.relative(process.cwd(), f).startsWith('..') ? f : path.relative(process.cwd(), f));
+    console.log(`Wrote ${shown(outFile)}`);
+    if (flag('build')) {
+      const out = path.resolve(typeof flag('build') === 'string' ? flag('build') : path.join(ROOT, 'projects', slug(sheet.title)));
+      const p = buildFromSheet(sheet, path.basename(out));
+      fs.mkdirSync(out, { recursive: true });
+      save(path.join(out, 'project.json'), p);
+      fs.writeFileSync(path.join(out, 'prompt.txt'), buildPrompt(p) + '\n');
+      console.log(`Built ${p.shots.length} shots -> ${shown(path.join(out, 'project.json'))}`);
+      printIssues(p);
+    }
+    break;
+  }
+  case 'cuts': {
+    const media = await import('../server/media.mjs');
+    const r = media.detectCuts(pos[0]);
+    console.log(JSON.stringify(r, null, 1));
+    break;
+  }
+  case 'transcribe': {
+    const media = await import('../server/media.mjs');
+    const j = media.transcribe(pos[0]);
+    const out = path.resolve(typeof flag('out') === 'string' ? flag('out') : pos[0].replace(/\.[^.]+$/, '.words.json'));
+    fs.writeFileSync(out, JSON.stringify(j, null, 1));
+    console.log(`Wrote ${out} (${j.segments.reduce((a, s) => a + (s.words?.length || 0), 0)} words)`);
+    break;
+  }
+  case 'beat': {
+    const { project: p } = load(pos[0]);
+    const id = String(flag('id', '')).toLowerCase();
+    const b = (p.beats || []).find((x) => x.id === id); if (!b) die(`No beat "${id}". Beats: ${(p.beats || []).map((x) => x.id).join(', ') || 'none'}.`);
+    if (typeof flag('intent') === 'string') { if (!INTENTS[flag('intent')]) die(`Intents: ${Object.keys(INTENTS).join(', ')}`); b.intent = flag('intent'); }
+    if (typeof flag('what') === 'string') b.what = flag('what');
+    if (typeof flag('note') === 'string') b.notes = [...(b.notes || []), { text: flag('note') }];
+    if (flag('approve')) b.approved = true;
+    if (flag('unapprove')) b.approved = false;
+    save(pos[0], p);
+    printBeats(p, id);
+    break;
+  }
+  case 'redesign': {
+    const { project: p } = load(pos[0]);
+    if (!p.beats?.length) die('No beats in this project.');
+    const tagged = tagBeats(p.beats);
+    const cast = p.objects.filter((o) => ['person', 'car', 'truck', 'bike', 'ball'].includes(o.type)).map((o) => ({ id: o.id, type: o.type, name: o.name, ...(o.keys.length > 1 ? { path: true } : {}) }));
+    p.notes = p.notes.filter((n) => !n.beat);
+    applySheetShots(p, designShots(tagged, cast));
+    setBeats(p, tagged);
+    save(pos[0], normalizeProject(p));
+    console.log(`Re-designed ${p.shots.length} shots from ${p.beats.length} beats.`);
+    printIssues(p);
     break;
   }
   case 'presets':

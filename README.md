@@ -4,6 +4,8 @@ A free, open-source 3D camera blockout and previz editor for AI video.
 
 Block out a scene with grey-box people, cars and props, then plan every shot. You set the lens, the move, the timing and the cuts, and you can see each one in 3D. BlendIt exports what a video model needs: a timed prompt, a shot sheet, a 12-frame key-frame sheet and a blockout MP4 to use as a reference video.
 
+**Beats.** Give BlendIt a transcript, a script or a reference video and it cuts it into beats: one idea each, tied to the words. Each beat gets a job (hook, setup, explain, action, reveal, turn, question, payoff, call to action), and BlendIt designs a camera shot for every beat, so every cut lands on a beat. You review a storyboard with two stills per beat, write notes per beat, approve, then render. Each beat renders as its own clip, so changing one beat re-renders only that beat.
+
 No sign-up, no account and no cloud. Everything runs on your machine at `127.0.0.1`.
 
 ![Editor with the Snowy Pass example](docs/screens/01-editor-snowy-pass.png)
@@ -45,6 +47,15 @@ The editor works without them. Only those exports need them. Other settings are 
 - Track-subject keeps a person or prop framed.
 - Follow mode rides along with a moving subject, in heading, world or mount (POV) space.
 - Shot camera view with a real lens field of view and depth of field. It is the large pane; the 3D view and the plan sit beside it, and the 3D view frames the whole scene on load.
+
+**Beats**
+- Import an SRT, a WebVTT (YouTube auto-captions keep word timing), a Whisper or faster-whisper JSON, or plain text (timings are estimated). Or point the CLI at a video: it transcribes locally when faster-whisper or whisper.cpp is installed, or falls back to the pauses in the audio.
+- Beats break at sentence ends, pauses and the reference video's own scene cuts, between about 1.6 and 7 seconds each. Filler words and dead air are marked for the rough cut.
+- Each beat has an intent and energy. The intent picks the camera: establishing or a pull-back for setup, a crash zoom or push-in for the hook, a tilt-up or crane for a reveal, a Dutch angle or vertigo for a turn, a chase or follow for action, a hero arc or orbit for the payoff. A presenter on their own gets front-side moves only. The same template is never used twice in a row, and beats longer than 6 s get a second, tighter shot.
+- The Beats tab lists every beat with its words, intent, "what happens", notes and an approve box; click the words to jump there. The timeline shows a colored beat lane.
+- Storyboard PNG: two shot-camera stills per beat with the words, job and notes. Approve this before rendering.
+- `render --beats` writes one MP4 per beat to `beats/`, with a fingerprint per beat, and joins them. Re-running it renders only the beats whose camera, shots or scene changed.
+- The Blender export adds a timeline marker per beat, a `blendit_beats.txt` text block and `--beat b03` to set the frame range to one beat.
 
 **Timeline**
 - Split shots, hard cuts or continuous takes, and drag shot edges.
@@ -106,6 +117,10 @@ One shot-camera still from the middle of every shot:
 
 ![Prompt and checks, sketch look](docs/screens/03-prompt-and-checks-sketch-look.png)
 
+![Beats tab and beat lane](docs/screens/08-beats-tab.png)
+
+![Storyboard: two stills per beat](docs/screens/09-storyboard-talk.png)
+
 ## Command line
 
 ```bash
@@ -122,7 +137,22 @@ node tools/blendit.mjs render  projects/x/project.json --stills --out stills.png
 node tools/blendit.mjs blender projects/x/project.json --blend scene.blend
 node tools/blendit.mjs cost    15 --res 720P [--prime] [--ref 15]
 node tools/blendit.mjs presets
+
+# Beats
+node tools/blendit.mjs beats   talk.srt --build projects/talk           # transcript -> beats -> shots -> project
+node tools/blendit.mjs beats   talk.vtt --video ref.mp4 --sheet base.sheet.json --out talk.sheet.json
+node tools/blendit.mjs beats   ref.mp4 --build projects/ref             # transcribes locally, or uses pauses
+node tools/blendit.mjs cuts    ref.mp4                                  # scene cuts + pauses (ffmpeg)
+node tools/blendit.mjs transcribe ref.mp4                               # word timings (faster-whisper / whisper.cpp)
+node tools/blendit.mjs beat    projects/talk/project.json --id b03 --note "tighter on the host" --approve
+node tools/blendit.mjs redesign projects/talk/project.json              # re-design shots from the beats
+node tools/blendit.mjs render  projects/talk/project.json --storyboard  # two stills per beat
+node tools/blendit.mjs render  projects/talk/project.json --beats [--only b03,b04] [--force]
 ```
+
+With `--sheet`, the beats keep that sheet's cast, props, roads and style and stretch its cast timing to the new length. Without it, BlendIt uses a talking-head stage: a presenter, a back wall and two lights.
+
+To transcribe locally: `python3 -m venv ~/.blendit/venv && ~/.blendit/venv/bin/pip install faster-whisper` (the first run downloads the `base.en` model; set `BLENDIT_WHISPER_MODEL` for another). Or `brew install whisper-cpp` and set `BLENDIT_WHISPER_MODEL` to a ggml model file.
 
 `render` drives the same editor in headless Chrome, so the MP4 matches what you see in the app.
 

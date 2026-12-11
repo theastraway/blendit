@@ -32,6 +32,7 @@
             <button data-exp="prompt">Timed prompt (.txt)</button>
             <button data-exp="frames">12 key frames (PNG sheet)</button>
             <button data-exp="stills">One still per shot (PNG sheet)</button>
+            <button data-exp="storyboard">Storyboard: two stills per beat (PNG)</button>
             <button data-exp="mp4">Blockout video (MP4)</button>
             <button data-exp="blender">Blender scene (.py)</button>
             <button data-exp="project">Project file (.json)</button>
@@ -68,11 +69,14 @@
         <button data-tab="inspect" class="on">Inspect</button>
         <button data-tab="templates">Templates</button>
         <button data-tab="notes">Notes</button>
+        <button data-tab="beats">Beats</button>
         <button data-tab="prompt">Prompt</button>
       </nav>
       <div class="tabbody" id="tab-inspect"></div>
       <div class="tabbody" id="tab-templates" hidden></div>
       <div class="tabbody" id="tab-notes" hidden></div>
+      <div class="tabbody" id="tab-beats" hidden></div>
+      <input type="file" id="transcriptFile" accept=".srt,.vtt,.json,.txt,text/plain,application/json" hidden />
       <div class="tabbody" id="tab-prompt" hidden></div>
     </aside>
 
@@ -87,7 +91,7 @@
         <button id="bBeat" title="Add a beat marker at the playhead (B)">Beat</button>
         <label class="chk"><input type="checkbox" id="loopOn" checked /> Loop</label>
         <span class="spacer"></span>
-        <label>Length <input id="durIn" type="number" min="2" max="60" step="0.5" class="num" /> s</label>
+        <label>Length <input id="durIn" type="number" min="2" max="600" step="0.5" class="num" /> s</label>
         <button id="bRef" title="Import a reference video for duration and beats">Reference video…</button>
         <input type="file" id="refFile" accept="video/*" hidden />
       </div>

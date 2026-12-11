@@ -12,6 +12,7 @@ import { subjectVisibility } from '../src/core/visibility.js';
 import { roadMeshes, smoothPath } from '../src/core/roads.js';
 import { validateSheet, buildFromSheet } from '../src/core/sheet.js';
 import { blenderScript } from '../src/core/blender.js';
+import { parseTranscript, splitBeats, tagBeats, beatSheet, roughCut, beatFingerprint, normalizeBeats } from '../src/core/beats.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let pass = 0, fail = 0;
@@ -178,6 +179,85 @@ for (const ex of examples) {
 t('cost estimate is positive and grows with length', () => {
   const a = estimateCost({ seconds: 5 }), b = estimateCost({ seconds: 10 });
   ok(a.usd > 0 && b.usd > a.usd, JSON.stringify([a, b]));
+});
+
+// ---------------------------------------------------------------- beats
+const SRT = fs.readFileSync(path.join(ROOT, 'tools/fixtures/talk.srt'), 'utf8');
+t('beats: SRT parses into timed words', () => {
+  const { words, source } = parseTranscript(SRT, 'talk.srt');
+  ok(source === 'srt' && words.length > 60, `${source} ${words.length}`);
+  ok(words.every((w, i) => !i || w.start >= words[i - 1].start), 'words sorted');
+});
+t('beats: whisper JSON, VTT with inline word times, and plain text', () => {
+  const wj = { segments: [{ start: 0, end: 2, text: 'Hello there. Big news!', words: [{ word: ' Hello', start: 0, end: 0.4 }, { word: ' there.', start: 0.4, end: 0.9 }, { word: ' Big', start: 1.3, end: 1.5 }, { word: ' news!', start: 1.5, end: 2 }] }] };
+  const a = parseTranscript(JSON.stringify(wj)); ok(a.source === 'whisper' && a.words.length === 4 && a.words[2].start === 1.3, JSON.stringify(a));
+  const vtt = 'WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nhello<00:00:00.500><c> world</c><00:00:01.000><c> again</c>\n';
+  const b = parseTranscript(vtt); ok(b.source === 'youtube-vtt' && b.words.length === 3 && b.words[1].start === 0.5, JSON.stringify(b));
+  const c = parseTranscript('One idea here. Then another idea, with a comma. And the end!'); ok(c.words.length === 12 && c.words[11].end > 3, JSON.stringify(c.words.slice(-1)));
+});
+t('beats: split tiles the clip, breaks on sentences, respects max', () => {
+  const { words } = parseTranscript(SRT);
+  const beats = splitBeats(words, { duration: 20.5 });
+  ok(beats.length >= 4 && beats.length <= 7, `${beats.length} beats`);
+  ok(beats[0].start === 0 && beats[beats.length - 1].end === 20.5, 'tiles 0..duration');
+  for (let i = 1; i < beats.length; i++) ok(beats[i].start === beats[i - 1].end, 'contiguous');
+  ok(beats.every((b) => b.end - b.start <= 7.5), 'max length');
+  ok(beats.filter((b) => /[.!?]$/.test(b.text)).length >= beats.length - 1, 'sentence ends: ' + beats.map((b) => b.text).join(' | '));
+});
+t('beats: scene cuts pull beat breaks onto them', () => {
+  const words = parseTranscript('alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa').words;
+  const cut = words[7].end + 0.01;
+  const beats = splitBeats(words, { cuts: [cut] });
+  ok(beats.some((b) => Math.abs(b.start - words[8].start) < 0.05), beats.map((b) => b.start).join(','));
+});
+t('beats: roles: first is hook, last with a link is cta, questions are questions', () => {
+  const tagged = tagBeats([{ id: 'b01', start: 0, end: 2, text: 'Stop scrolling.' }, { id: 'b02', start: 2, end: 4, text: 'Why does this keep happening?' }, { id: 'b03', start: 4, end: 6, text: 'Here is the result.' }, { id: 'b04', start: 6, end: 8, text: 'Subscribe for more.' }]);
+  ok(tagged.map((b) => b.intent).join(',') === 'hook,question,reveal,cta', tagged.map((b) => b.intent).join(','));
+});
+t('beats: fillers and dead air are marked for the rough cut', () => {
+  const words = [{ w: 'So', start: 0, end: 0.3 }, { w: 'um', start: 0.4, end: 0.7 }, { w: 'yes.', start: 2, end: 2.3 }];
+  const rc = roughCut(words); ok(rc.fillers.length === 1 && rc.gaps.length === 1, JSON.stringify(rc));
+});
+t('beats: sheet builds, every cut lands on a beat, no repeated template back to back', () => {
+  const { words } = parseTranscript(SRT);
+  const sheet = beatSheet(splitBeats(words, { duration: 20.5 }), { words });
+  ok(!validateSheet(sheet).length, validateSheet(sheet).join('; '));
+  const p = buildFromSheet(sheet, 'beat-test');
+  ok(near(p.duration, 20.5, 0.01) && p.beats.length === sheet.beats.length, `${p.duration}`);
+  const starts = new Set(p.beats.map((b) => b.start.toFixed(2)));
+  ok(p.shots.every((s) => starts.has(s.start.toFixed(2)) || p.beats.some((b) => s.start > b.start && s.start < b.end)), 'cuts on beats');
+  ok(sheet.shots.every((s, i) => !i || s.preset !== sheet.shots[i - 1].preset), sheet.shots.map((s) => s.preset).join(','));
+  ok(pacing(p).notes.some((n) => /every cut lands/i.test(n)), JSON.stringify(pacing(p)));
+  ok(!checkProject(p).some((i) => i.level === 'error'), 'no errors');
+});
+t('beats: a base sheet keeps its cast and stretches its timing', () => {
+  const base = JSON.parse(fs.readFileSync(path.join(ROOT, 'examples/snowy-pass.sheet.json'), 'utf8'));
+  const { words } = parseTranscript(SRT);
+  const sheet = beatSheet(splitBeats(words, { duration: 20.5 }), { base, words });
+  ok(sheet.cast.map((c) => c.id).join() === base.cast.map((c) => c.id).join(), 'cast kept');
+  ok(sheet.shots.every((s) => !s.subject || base.cast.some((c) => c.id === s.subject)), 'subjects from cast');
+  const p = buildFromSheet(sheet, 'beat-base'); ok(near(p.duration, 20.5, 0.01), `${p.duration}`);
+});
+t('beats: fingerprint ignores ids, changes when a beat camera key moves', () => {
+  const { words } = parseTranscript(SRT);
+  const p = buildFromSheet(beatSheet(splitBeats(words, { duration: 20.5 }), { words }), 'fp');
+  const b = p.beats[2]; const before = p.beats.map((x) => beatFingerprint(p, x));
+  const q = clone(p); q.camera.keys.forEach((k, i) => { k.id = `x${i}`; }); q.shots.forEach((s, i) => { s.id = `s${i}`; });
+  ok(q.beats.every((x, i) => beatFingerprint(q, x) === before[i]), 'ids ignored');
+  const k = q.camera.keys.find((x) => x.t > b.start + 0.6 && x.t < b.end - 0.6) || q.camera.keys.find((x) => x.t >= b.start && x.t <= b.end); k.pos[0] += 1;
+  const after = q.beats.map((x) => beatFingerprint(q, x));
+  ok(after[2] !== before[2] && after[0] === before[0] && after[after.length - 1] === before[before.length - 1], 'only nearby beats change');
+});
+t('beats: old numeric beat markers still load', () => {
+  const p = normalizeProject({ ...newProject('old', { duration: 6 }), reference: { name: '', duration: 0, beats: [1, 2.5] } });
+  ok(p.reference.beats.length === 2 && p.beats.length === 0 && normalizeBeats([1, 2]).length === 0, 'back-compat');
+});
+t('beats: Blender export carries beat markers and ranges', () => {
+  const { words } = parseTranscript(SRT);
+  const p = buildFromSheet(beatSheet(splitBeats(words, { duration: 20.5 }), { words }), 'bl');
+  const py = blenderScript(p);
+  ok(py.includes('blendit_beats.txt') && /"beat": ?true/.test(py), 'beat markers in DATA');
+  ok(py.includes("'--beat'"), 'per-beat frame range flag');
 });
 
 console.log(`\n${pass} passed, ${fail} failed.`);

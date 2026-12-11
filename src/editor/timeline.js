@@ -3,6 +3,7 @@ import { outputAt } from '../core/evaluate.js';
 import { speedAt } from '../core/curves.js';
 import { presetLabel } from '../core/describe.js';
 import { sortProject } from '../core/model.js';
+import { INTENTS } from '../core/beats.js';
 
 const RED = '#e10600';
 const ROW = { ruler: [0, 20], shots: [20, 56], cam: [56, 74], notes: [74, 92], subj: 92 };
@@ -35,6 +36,15 @@ export class Timeline {
     ctx.fillStyle = '#777';
     ctx.fillText('SHOTS', 8, 41); ctx.fillText('CAMERA', 8, 69); ctx.fillText('NOTES', 8, 87);
     this.subjects().forEach((o, i) => ctx.fillText(o.name.slice(0, 12).toUpperCase(), 8, ROW.subj + 13 + i * 16));
+    // beat lane: colored bands behind the ruler, one per beat
+    for (const b of p.beats || []) {
+      const x0 = this.x(b.start), x1 = this.x(b.end); const col = INTENTS[b.intent]?.color || '#666';
+      ctx.globalAlpha = 0.22; ctx.fillStyle = col; ctx.fillRect(x0, 0, x1 - x0, 20); ctx.globalAlpha = 1;
+      ctx.fillStyle = col; ctx.fillRect(x0, 18, x1 - x0 - 1, 2);
+      ctx.save(); ctx.beginPath(); ctx.rect(x0, 0, x1 - x0 - 2, 20); ctx.clip(); ctx.fillStyle = '#eee';
+      ctx.fillText(`${b.id.toUpperCase()} ${INTENTS[b.intent]?.label || ''}${b.approved ? ' ✓' : ''}`, x0 + 3, 17); ctx.restore();
+      ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.beginPath(); ctx.moveTo(x0, 20); ctx.lineTo(x0, this.h); ctx.stroke();
+    }
     // ruler
     const step = p.duration > 30 ? 5 : p.duration > 12 ? 2 : 1;
     ctx.strokeStyle = '#333'; ctx.fillStyle = '#888';
@@ -44,7 +54,7 @@ export class Timeline {
       if (major) ctx.fillText(`${s}s`, x + 2, 10);
     }
     // beats
-    for (const b of p.reference?.beats || []) { const x = this.x(b); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(x - 4, 12); ctx.lineTo(x + 4, 12); ctx.lineTo(x, 19); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.15)'; ctx.beginPath(); ctx.moveTo(x, 20); ctx.lineTo(x, this.h); ctx.stroke(); }
+    if (!p.beats?.length) for (const b of p.reference?.beats || []) { const x = this.x(b); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(x - 4, 12); ctx.lineTo(x + 4, 12); ctx.lineTo(x, 19); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,0.15)'; ctx.beginPath(); ctx.moveTo(x, 20); ctx.lineTo(x, this.h); ctx.stroke(); }
     // shots
     p.shots.forEach((sh, i) => {
       const x0 = this.x(sh.start), x1 = this.x(sh.end);

@@ -130,6 +130,7 @@ export function newProject(name = 'untitled', o = {}) {
     shots: [newShot(0, duration, { cut: true })],
     notes: [],
     reference: { name: '', duration: 0, beats: [] },
+    beats: [],
   };
 }
 
@@ -146,7 +147,8 @@ export function normalizeProject(p) {
   out.camera = { keys: (p.camera?.keys || d.camera.keys).map((k) => ({ ...newCameraKey(k.t, k.pos), ...k, id: k.id || uid('ck') })) };
   out.objects = (p.objects || []).map((o) => ({ ...newObject(o.type || 'box'), ...o }));
   out.shots = (p.shots && p.shots.length ? p.shots : d.shots).map((s) => ({ ...newShot(s.start, s.end), ...s, id: s.id || uid('shot') }));
-  out.notes = (p.notes || []).map((n) => ({ id: n.id || uid('note'), t0: n.t0, t1: n.t1, what: n.what || '', fix: n.fix || '' }));
+  out.notes = (p.notes || []).map((n) => ({ id: n.id || uid('note'), t0: n.t0, t1: n.t1, what: n.what || '', fix: n.fix || '', ...(n.beat ? { beat: n.beat } : {}) }));
+  out.beats = Array.isArray(p.beats) ? p.beats.filter((b) => b && Number.isFinite(b.start) && Number.isFinite(b.end)) : [];
   sortProject(out);
   return out;
 }

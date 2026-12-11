@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { findChrome, findFfmpeg } from './paths.mjs';
 import { startServer, registerTemp } from './helper.mjs';
 import { normalizeProject } from '../src/core/model.js';
+import { beatFingerprint } from '../src/core/beats.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -26,15 +27,79 @@ export async function openRenderPage({ project, look = 'grey' }) {
   return { page, close, port };
 }
 
-export async function renderProject({ projectFile, project, out, frames = false, stills = false, width = 1280, look = 'grey', onProgress } = {}) {
+// Encode frames [f0, f1) of an open render page to an MP4.
+async function encodeRange(page, { out, f0, f1, fps, width, onProgress }) {
+  const ff = findFfmpeg(); if (!ff) throw new Error('ffmpeg not found (brew install ffmpeg or set FFMPEG_PATH).');
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  const proc = spawn(ff, ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-pix_fmt', 'yuv420p', '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-movflags', '+faststart', out], { stdio: ['pipe', 'ignore', 'pipe'] });
+  let err = ''; proc.stderr.on('data', (d) => { err += d; });
+  const done = new Promise((res, rej) => proc.on('close', (c) => (c === 0 ? res() : rej(new Error(`ffmpeg failed: ${err.slice(-300)}`)))));
+  for (let i = f0; i < f1; i++) {
+    const url = await page.evaluate((t, w) => window.__blendit.frame(t, w), i / fps, width);
+    const buf = Buffer.from(url.split(',')[1], 'base64');
+    if (!proc.stdin.write(buf)) await new Promise((r) => proc.stdin.once('drain', r));
+    if (onProgress && (i - f0) % 24 === 0) onProgress(i - f0, f1 - f0);
+  }
+  proc.stdin.end(); await done;
+  return f1 - f0;
+}
+
+/**
+ * Render every beat as its own clip in <outDir>/beats/, reusing clips whose beat did not change
+ * (fingerprint in beats/manifest.json), then join them into <outDir>/blockout.mp4.
+ * `only` limits the render to some beat ids (the others are reused as they are).
+ */
+export async function renderBeats({ projectFile, project, outDir, only = null, width = 1280, look = 'grey', force = false, onBeat } = {}) {
+  const p = normalizeProject(project || JSON.parse(fs.readFileSync(projectFile, 'utf8')));
+  const beats = p.beats || [];
+  if (!beats.length) throw new Error('This project has no beats. Run "blendit beats" on a transcript first.');
+  const dir = path.join(outDir, 'beats'); fs.mkdirSync(dir, { recursive: true });
+  const manFile = path.join(dir, 'manifest.json');
+  const man = fs.existsSync(manFile) ? JSON.parse(fs.readFileSync(manFile, 'utf8')) : {};
+  const fps = p.fps; const extra = `${width}|${look}`;
+  // Frame ranges tile the clip exactly: each beat owns [round(start*fps), round(end*fps)).
+  const plan = beats.map((b) => {
+    const f0 = Math.round(b.start * fps), f1 = Math.round(b.end * fps);
+    const file = path.join(dir, `${b.id}.mp4`); const hash = beatFingerprint(p, b, extra);
+    const fresh = !force && man[b.id]?.hash === hash && man[b.id]?.f0 === f0 && man[b.id]?.f1 === f1 && fs.existsSync(file);
+    const wanted = !only || only.includes(b.id);
+    return { b, f0, f1, file, hash, render: f1 > f0 && wanted && !fresh, missing: !fs.existsSync(file) };
+  });
+  const todo = plan.filter((x) => x.render);
+  const missing = plan.filter((x) => !x.render && x.missing && x.f1 > x.f0);
+  if (missing.length) throw new Error(`No clip yet for ${missing.map((x) => x.b.id).join(', ')}. Render without --only first.`);
+  const result = { rendered: [], reused: plan.filter((x) => !x.render).map((x) => x.b.id), out: path.join(outDir, 'blockout.mp4') };
+  if (todo.length) {
+    const { page, close } = await openRenderPage({ project: p, look });
+    try {
+      for (const x of todo) {
+        const t0 = Date.now();
+        await encodeRange(page, { out: x.file, f0: x.f0, f1: x.f1, fps, width });
+        man[x.b.id] = { hash: x.hash, f0: x.f0, f1: x.f1, frames: x.f1 - x.f0, at: new Date().toISOString() };
+        fs.writeFileSync(manFile, JSON.stringify(man, null, 1));
+        result.rendered.push(x.b.id);
+        if (onBeat) onBeat(x.b, x.f1 - x.f0, Date.now() - t0);
+      }
+    } finally { await close(); }
+  }
+  // Join (stream copy: every clip has the same encoder settings).
+  const ff = findFfmpeg(); if (!ff) throw new Error('ffmpeg not found.');
+  const list = path.join(dir, 'concat.txt');
+  fs.writeFileSync(list, plan.filter((x) => x.f1 > x.f0).map((x) => `file '${x.file.replace(/'/g, "'\\''")}'`).join('\n') + '\n');
+  execFileSync(ff, ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', '-movflags', '+faststart', result.out]);
+  result.frames = plan.reduce((a, x) => a + Math.max(0, x.f1 - x.f0), 0);
+  return result;
+}
+
+export async function renderProject({ projectFile, project, out, frames = false, stills = false, storyboard = false, width = 1280, look = 'grey', onProgress } = {}) {
   const p = normalizeProject(project || JSON.parse(fs.readFileSync(projectFile, 'utf8')));
   const { page, close } = await openRenderPage({ project: p, look });
   try {
-    if (frames || stills) {
-      const url = await page.evaluate((st) => (st ? window.__blendit.stills() : window.__blendit.contactSheet()), stills);
+    if (frames || stills || storyboard) {
+      const url = await page.evaluate((mode) => (mode === 'storyboard' ? window.__blendit.storyboard() : mode === 'stills' ? window.__blendit.stills() : window.__blendit.contactSheet()), storyboard ? 'storyboard' : stills ? 'stills' : 'frames');
       fs.mkdirSync(path.dirname(out), { recursive: true });
       fs.writeFileSync(out, Buffer.from(url.split(',')[1], 'base64'));
-      return { out, frames: stills ? p.shots.length : 12 };
+      return { out, frames: storyboard ? (p.beats?.length || p.shots.length) * 2 : stills ? p.shots.length : 12 };
     }
     const ff = findFfmpeg(); if (!ff) throw new Error('ffmpeg not found (brew install ffmpeg or set FFMPEG_PATH).');
     const info = await page.evaluate(() => window.__blendit.info);

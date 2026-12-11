@@ -78,6 +78,23 @@ try {
   await page.evaluate(async () => { await window.__blenditApi.loadExample('two-person-dialogue'); window.__blenditApi.setLook('depth'); window.__blenditApi.setTime(6); window.__blenditApi.showTab('notes'); });
   await new Promise((r) => setTimeout(r, 1000));
   await page.screenshot({ path: path.join(SCREENS, '04-dialogue-depth-look-notes.png') });
+  // 7) beats: import a transcript, beats tab lists them, shots are re-designed on beats, storyboard draws
+  const srt = fs.readFileSync(path.join(ROOT, 'tools/fixtures/talk.srt'), 'utf8');
+  const bt = await page.evaluate((text) => {
+    window.__blenditApi.importTranscript(text, 'talk.srt');
+    const a = window.__app; const rows = document.querySelectorAll('#tab-beats [data-beat]').length;
+    const starts = new Set(a.p.beats.map((b) => b.start.toFixed(2)));
+    const onBeats = a.p.shots.every((s) => starts.has(s.start.toFixed(2)) || a.p.beats.some((b) => s.start > b.start && s.start < b.end));
+    window.__blenditApi.setTime(a.p.beats[2].start + 0.5);
+    const sb = window.__blenditApi.storyboard();
+    return { beats: a.p.beats.length, rows, shots: a.p.shots.length, onBeats, tabVisible: !document.querySelector('#tab-beats').hidden, sb: sb.length };
+  }, srt);
+  ok('Beats tab: transcript cut into beats, shots on beats', bt.beats >= 4 && bt.rows === bt.beats && bt.onBeats && bt.tabVisible && bt.sb > 20000, JSON.stringify(bt));
+  await page.evaluate(() => { const ta = document.querySelector('#tab-beats [data-beat] textarea[data-bf="notes"]'); ta.value = 'tighter on the host'; ta.dispatchEvent(new Event('change', { bubbles: true })); const cb = document.querySelector('#tab-beats [data-beat] input[data-bf="approved"]'); cb.checked = true; cb.dispatchEvent(new Event('change', { bubbles: true })); });
+  const edited = await page.evaluate(() => ({ notes: window.__app.p.beats[0].notes, approved: window.__app.p.beats[0].approved }));
+  ok('Beats tab: notes and approve save to the beat', edited.approved && edited.notes[0]?.text === 'tighter on the host', JSON.stringify(edited));
+  await new Promise((r) => setTimeout(r, 800));
+  await page.screenshot({ path: path.join(SCREENS, '08-beats-tab.png') });
   ok('No page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (e) {
   ok('UI check ran', false, e.stack || e.message);

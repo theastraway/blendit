@@ -1,6 +1,6 @@
 ---
 name: camera-control
-description: Plan, review and fix camera blocking for AI video with BlendIt. Use when someone wants a shot list turned into a 3D blockout, a camera move fixed, "what happens" notes written, a timed video prompt built, pacing checked, or a blockout MP4 / key-frame sheet rendered for an AI video model.
+description: Plan, review and fix camera blocking for AI video with BlendIt, including cutting a transcript, script or reference video into story beats and designing one shot per beat. Use when someone wants a talk, script or video cut into beats, when someone wants a shot list turned into a 3D blockout, a camera move fixed, "what happens" notes written, a timed video prompt built, pacing checked, or a blockout MP4 / key-frame sheet rendered for an AI video model.
 ---
 
 # Camera control with BlendIt
@@ -10,6 +10,24 @@ BlendIt turns a shot list into a grey-box 3D scene with real camera paths, then 
 Everything runs locally. Nothing in this skill spends money. The only paid step is the Generate hook, and it is off unless the user turns it on themselves (see "Paid generation" below).
 
 Repo root below is wherever BlendIt is checked out (for example `~/code/blendit`). Run commands from there.
+
+## 0. Cutting into beats (when there is a transcript, script or reference video)
+
+A beat is one idea on screen, tied to its words. Beats come first: the shots are designed on them, the storyboard is reviewed per beat, and renders happen per beat.
+
+```bash
+node tools/blendit.mjs beats talk.srt --build projects/talk                 # SRT, VTT, Whisper JSON or text
+node tools/blendit.mjs beats talk.srt --video ref.mp4 --build projects/talk # snap beats to the video's cuts
+node tools/blendit.mjs beats talk.srt --sheet scene.sheet.json --out talk.sheet.json   # keep a scene, re-shoot it on beats
+```
+
+Then work beat by beat:
+1. Read the beat list it prints. Check that every beat is one idea, that no beat breaks a sentence in an odd place, and that the intents fit the job of each beat in the edit: hook, setup, explain, action, reveal, turn, question, payoff, cta. Fix an intent with `beat <project> --id b04 --intent reveal`, then `redesign <project>` to re-pick the cameras.
+2. Write what the viewer sees on each beat: `beat <project> --id b02 --what "the host leans in, the wall lights up"`. This goes into the prompt.
+3. Render the storyboard (`render <project> --storyboard`) and look at it. Two stills per beat. Fix framing with section 3 below, and record change requests as beat notes (`--note`).
+4. Approve the beats (`--approve`), then `render <project> --beats`. Later changes re-render only the beats they touch.
+
+Do not render the full MP4 until the beats and the storyboard are approved. In a beat sheet, every shot has `"beat": "b03"`, and the `beats` array carries `{ id, start, end, text, intent, energy, what, notes, approved }`. Keep shot boundaries on beat boundaries when you edit by hand; `check` reports any cut more than 0.15 s from a beat.
 
 ## 1. Start from a story sheet
 

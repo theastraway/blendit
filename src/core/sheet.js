@@ -9,11 +9,13 @@
 //   "dress": [{ "road": 0, "type": "tree", "every": 12, "offset": [9, 20], "scale": [0.8, 1.4], "seed": 1, "keepClear": [[x, z, r]] }],
 //   "shots": [{ "len": 4, "preset": "wheel-level-chase", "subject": "car", "speed": "slow-mo-hit",
 //               "name": "...", "what": "...", "fix": "...", "cut": true }],
-//   "beats": [1.0, 2.5]
+//   "beats": [1.0, 2.5]   or beat objects (see beats.js):
+//   "beats": [{ "id": "b01", "start": 0, "end": 3.2, "text": "...", "intent": "hook", "what": "...", "notes": [] }]
 // }
 import { CATALOG, newObject, newProject, newShot, normalizeProject, sortProject, uid } from './model.js';
 import { roadAlong, dressRoad } from './roads.js';
 import { applyCameraPreset, applySpeedPreset, PRESETS_BY_ID, SPEED_BY_ID, firstSubject } from './presets.js';
+import { normalizeBeats, validateBeats } from './beats.js';
 
 export function validateSheet(sheet) {
   const errs = [];
@@ -42,6 +44,7 @@ export function validateSheet(sheet) {
     if (s.speed && !SPEED_BY_ID[s.speed]) errs.push(`Shot ${i + 1}: unknown speed ramp "${s.speed}". Ramps: ${Object.keys(SPEED_BY_ID).join(', ')}.`);
     if (s.subject && !ids.has(s.subject)) errs.push(`Shot ${i + 1}: subject "${s.subject}" is not in the cast.`);
   });
+  errs.push(...validateBeats(sheet.beats));
   return errs;
 }
 
@@ -91,28 +94,43 @@ export function buildFromSheet(sheet, name) {
     o.autoHeading = false;
     p.objects.push(o);
   }
-  // shots
+  applySheetShots(p, sheet.shots);
+  setBeats(p, sheet.beats);
+  return normalizeProject(p);
+}
+
+// Replace a project's shots and camera with sheet-style shot specs ({ len, preset, subject, speed, name, what, fix, cut, beat }).
+export function applySheetShots(p, specs) {
+  p.duration = Math.round(specs.reduce((a, s) => a + s.len, 0) * 1000) / 1000;
   p.shots = [];
   let t = 0;
-  sheet.shots.forEach((s, i) => {
+  specs.forEach((s, i) => {
     const sh = newShot(t, t + s.len, { name: s.name || '', cut: i === 0 ? true : s.cut !== false });
+    if (s.beat) sh.beat = s.beat;
     p.shots.push(sh);
     t += s.len;
   });
   sortProject(p);
   p.camera.keys = [];
-  sheet.shots.forEach((s, i) => {
+  specs.forEach((s, i) => {
     if (s.speed) applySpeedPreset(p, i, s.speed);
   });
-  sheet.shots.forEach((s, i) => {
+  specs.forEach((s, i) => {
     const cut = p.shots[i].cut;
     applyCameraPreset(p, i, s.preset || 'push-in', s.subject || firstSubject(p));
     p.shots[i].cut = cut;
     if (s.name) p.shots[i].name = s.name;
-    if (s.what || s.fix) p.notes.push({ id: uid('note'), t0: p.shots[i].start, t1: p.shots[i].end, what: s.what || '', fix: s.fix || '' });
+    if (s.what || s.fix) p.notes.push({ id: uid('note'), t0: p.shots[i].start, t1: p.shots[i].end, what: s.what || '', fix: s.fix || '', ...(s.beat ? { beat: s.beat } : {}) });
   });
-  p.reference.beats = sheet.beats || [];
-  return normalizeProject(p);
+  return p;
+}
+
+// Beats: objects go to p.beats, and their start times double as the timeline beat markers.
+export function setBeats(p, list) {
+  if (Array.isArray(list) && list.length && typeof list[0] === 'number') { p.reference.beats = list; return p; }
+  p.beats = normalizeBeats(list || [], p.duration);
+  p.reference.beats = p.beats.map((b) => b.start).filter((x) => x > 0.01);
+  return p;
 }
 
 function interpLinear(keys, s) {

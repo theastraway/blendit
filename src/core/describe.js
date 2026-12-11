@@ -306,7 +306,7 @@ export function exportSheet(p) {
     cast: p.objects.map((o) => ({ id: o.id, type: o.type, name: o.name, desc: o.desc || '' })),
     shots: shotLines(p).map((l, i) => ({ ...l, track: p.shots[i].track, follow: p.shots[i].follow, speed: p.shots[i].speed, sceneStart: r1(sceneAt(p, l.start)), sceneEnd: r1(sceneAt(p, l.end)) })),
     notes: p.notes,
-    beats: p.reference?.beats || [],
+    beats: p.beats?.length ? p.beats : p.reference?.beats || [],
     pacing: pacing(p),
     issues: checkProject(p),
     prompt: buildPrompt(p),

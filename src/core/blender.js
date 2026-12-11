@@ -68,11 +68,14 @@ export function bakeForBlender(p, opts = {}) {
     });
   }
   const markers = p.shots.map((sh, i) => ({ name: `${i + 1} ${presetLabel(sh)}${sh.cut || i === 0 ? '' : ' (cont.)'}`, frame: Math.round(sh.start * fps) + 1 }));
+  // Beats: their own markers (B03 Reveal: "first words…") and frame ranges, so Blender can render one beat.
+  const beats = (p.beats || []).map((b) => ({ id: b.id, intent: b.intent, text: b.text || '', what: b.what || '', start: Math.round(b.start * fps) + 1, end: Math.max(Math.round(b.start * fps) + 1, Math.round(b.end * fps)) }));
+  for (const b of beats) markers.push({ name: `${b.id.toUpperCase()} ${b.intent}${b.text ? `: ${b.text.split(/\s+/).slice(0, 5).join(' ')}` : ''}`.slice(0, 63), frame: b.start, beat: true });
   return {
     title: p.title || p.name, fps, frames, resolution: res,
     ground: { color: GROUNDS[p.world?.ground]?.color || '#999999', size: p.world?.size || 400 },
     dof: p.dof || { enabled: false, fstop: 2.8 },
-    camera: cam, objects: objs, markers, prompt: buildPrompt(p),
+    camera: cam, objects: objs, markers, beats, prompt: buildPrompt(p),
     roads: roadMeshes(p).map((m) => ({ name: m.name, color: m.color, verts: m.verts.map(yUpToZUp), faces: m.faces })),
   };
 }
@@ -82,6 +85,7 @@ export function blenderScript(p, opts = {}) {
   return `# BlendIt -> Blender scene builder (generated). Apache-2.0.
 # Rebuilds the blockout camera (path, lens, focus) and the grey-box objects.
 # Run:  blender -b --python export_scene.py -- /path/to/out.blend
+#       add  --beat b03  to set the frame range to one beat (then render with -a for just that beat)
 #  or open Blender, Scripting tab, open this file, Run Script.
 import bpy, json, sys, math
 
@@ -135,7 +139,11 @@ def add_part(pt, mat, parent, coll):
 
 def main():
     argv = sys.argv
-    out = argv[argv.index('--') + 1] if '--' in argv and len(argv) > argv.index('--') + 1 else None
+    rest = argv[argv.index('--') + 1:] if '--' in argv else []
+    beat = None
+    if '--beat' in rest:
+        i = rest.index('--beat'); beat = rest[i + 1] if i + 1 < len(rest) else None; rest = rest[:i] + rest[i + 2:]
+    out = rest[0] if rest else None
     bpy.ops.wm.read_homefile(use_empty=True)
     sc = bpy.context.scene
     sc.name = 'BlendIt'
@@ -194,7 +202,16 @@ def main():
         cd.keyframe_insert('lens', frame=f); cd.dof.keyframe_insert('focus_distance', frame=f)
     sc.camera = cam
     for m in DATA['markers']:
-        mk = sc.timeline_markers.new(m['name'], frame=m['frame']); mk.camera = cam
+        mk = sc.timeline_markers.new(m['name'], frame=m['frame'])
+        if not m.get('beat'): mk.camera = cam
+    if DATA.get('beats'):
+        bt = bpy.data.texts.new('blendit_beats.txt')
+        bt.write('\\n'.join('%s  %s  frames %d-%d  %s%s' % (b['id'].upper(), b['intent'], b['start'], b['end'], b['text'], ('  | ' + b['what']) if b['what'] else '') for b in DATA['beats']))
+        if beat:
+            hit = [b for b in DATA['beats'] if b['id'] == beat]
+            if not hit: raise SystemExit('BlendIt: no beat ' + beat)
+            sc.frame_start, sc.frame_end = hit[0]['start'], hit[0]['end']
+            print('BlendIt: frame range set to beat', beat, sc.frame_start, sc.frame_end)
     txt = bpy.data.texts.new('blendit_prompt.txt'); txt.write(DATA['prompt'])
     sc.frame_set(1)
     if out:

@@ -15,7 +15,8 @@ import { CATALOG, GROUNDS, POSES, newObject, newCameraKey, newShot, newProject, 
 import { evaluate, sceneAt, keyWorldPos, followBase, worldToOffset, aimAngles, vfovDeg, aspectNumber, takeAt, objectState, aimPoint } from '../core/evaluate.js';
 import { CAMERA_PRESETS, SPEED_PRESETS, applyCameraPreset, applySpeedPreset, firstSubject } from '../core/presets.js';
 import { describeShot, buildPrompt, checkProject, pacing, exportSheet, estimateCost, presetLabel, notesIn, fmtS } from '../core/describe.js';
-import { buildFromSheet, validateSheet, slug } from '../core/sheet.js';
+import { buildFromSheet, validateSheet, slug, applySheetShots, setBeats } from '../core/sheet.js';
+import { INTENTS, parseTranscript, splitBeats, tagBeats, designShots, roughCut, shotsInBeat, beatAt } from '../core/beats.js';
 import { blenderScript } from '../core/blender.js';
 import { subjectVisibility } from '../core/visibility.js';
 
@@ -378,7 +379,7 @@ function toggleTrack() {
 }
 function addBeat() { const b = r2(app.t); app.p.reference.beats = [...new Set([...(app.p.reference.beats || []), b])].sort((a, c) => a - c); app.commit('Beat'); toast(`Beat at ${b.toFixed(2)} s`); }
 function setDuration(d) {
-  const p = app.p; d = Math.max(2, Math.min(60, d));
+  const p = app.p; d = Math.max(2, Math.min(600, d));
   p.shots = p.shots.filter((s, i) => i === 0 || s.start < d - 0.3);
   p.duration = d; p.notes.forEach((n) => { n.t1 = Math.min(n.t1, d); n.t0 = Math.min(n.t0, d - 0.1); });
   app.t = Math.min(app.t, d); app.commit('Length');
@@ -399,6 +400,7 @@ function refreshPanels(soft = false) {
   if (tab === 'templates') renderTemplates();
   if (tab === 'notes') renderNotes();
   if (tab === 'prompt') renderPrompt();
+  if (tab === 'beats') renderBeats();
   if (!(editing && focused.closest('#left'))) renderWorldPanel();
 }
 function syncTopbar() {
@@ -512,6 +514,50 @@ function renderNotes(target) {
       <div class="hint">Camera fix</div><textarea data-nf="fix" placeholder="keep her feet in frame…">${esc(n.fix)}</textarea>
       <div class="hint" style="margin-top:4px">Camera (auto): ${esc(describeShot(p, ss))}</div></div>`; }).join('') || '<div class="hint">No notes yet.</div>'}`;
 }
+// ---------------------------------------------------------------- beats
+function castFromProject(p) {
+  return p.objects.filter((o) => CATALOG[o.type]?.subject).map((o) => ({ id: o.id, type: o.type, name: o.name, ...(o.keys.length > 1 ? { path: true } : {}) }));
+}
+// Rebuild the shots and camera from the beats (keeps the scene, the beats and their edits).
+function redesignFromBeats() {
+  const p = app.p; if (!p.beats?.length) return toast('No beats yet: import a transcript first');
+  const tagged = tagBeats(p.beats);
+  p.notes = p.notes.filter((n) => !n.beat);
+  applySheetShots(p, designShots(tagged, castFromProject(p)));
+  setBeats(p, tagged);
+  app.version++; world.rebuildPaths(app.p, app.sel); app.commit('Shots from beats'); syncTopbar();
+  toast(`${p.shots.length} shots designed from ${p.beats.length} beats`);
+}
+function importTranscript(text, name = '') {
+  try {
+    const { words, source } = parseTranscript(text, name);
+    if (!words.length) throw new Error('no words found');
+    const duration = app.p.reference.duration || undefined;
+    const beats = splitBeats(words, { duration });
+    app.p.beats = tagBeats(beats, words);
+    app.p.transcript = { source, name, words: words.length, rough: roughCut(words) };
+    redesignFromBeats();
+    showTab('beats');
+    const rc = app.p.transcript.rough;
+    toast(`${beats.length} beats from ${words.length} words (${source})${rc.removable > 0.5 ? ` · ${rc.removable.toFixed(1)} s of dead air and fillers marked` : ''}`);
+  } catch (e) { toast(`Transcript import failed: ${e.message}`); }
+}
+function renderBeats() {
+  const el = $('#tab-beats'); const p = app.p; const beats = p.beats || [];
+  const cur = beatAt(beats, app.t);
+  const rc = p.transcript?.rough;
+  el.innerHTML = `<h3>Beats <span class="hint">one idea per beat · cuts land on beats</span></h3>
+    <div class="btnrow"><button data-act="beatImport">Import transcript</button><button data-act="beatPaste">Paste text</button>${beats.length ? '<button data-act="beatRedesign">Re-design shots</button><button data-exp="storyboard">Storyboard PNG</button>' : ''}</div>
+    ${p.transcript ? `<div class="hint">From ${esc(p.transcript.name || 'pasted text')} · ${p.transcript.words} words · ${esc(p.transcript.source)}${rc && (rc.fillers.length || rc.gaps.length) ? ` · rough cut: ${rc.fillers.length} filler word(s), ${rc.gaps.length} pause(s), about ${rc.removable} s to trim` : ''}</div>` : ''}
+    ${beats.length ? `<div class="hint">${beats.filter((b) => b.approved).length} of ${beats.length} approved <button class="small" data-act="beatApproveAll">Approve all</button></div>` : '<div class="hint">Import an SRT, VTT (YouTube auto-captions keep word timing), Whisper JSON or plain text. BlendIt cuts it into beats, gives each beat a job (hook, setup, reveal…) and designs a camera shot for every beat. Tip: load the reference video first so the beats match its length.</div>'}
+    ${beats.map((b, i) => `<div class="note beat ${i === cur ? 'cur' : ''}" data-beat="${b.id}" style="border-left:3px solid ${INTENTS[b.intent]?.color || '#666'}">
+      <div class="range"><b>${esc(b.id.toUpperCase())}</b>&nbsp;<select data-bf="intent">${Object.entries(INTENTS).map(([k, v]) => `<option value="${k}" ${b.intent === k ? 'selected' : ''}>${esc(v.label)}</option>`).join('')}</select>
+        <span class="hint">&nbsp;${b.start.toFixed(1)}–${b.end.toFixed(1)} s · shot ${shotsInBeat(p, b).map((k) => k + 1).join(', ')}</span><span class="spacer"></span>
+        <label class="hint"><input type="checkbox" data-bf="approved" ${b.approved ? 'checked' : ''}/> ok</label></div>
+      <div class="desc" data-bjump="${i}" style="cursor:pointer">${b.text ? `“${esc(b.text)}”` : '<i>no words</i>'}</div>
+      <div class="hint">What happens</div><textarea data-bf="what" placeholder="what the viewer sees on this beat…">${esc(b.what || '')}</textarea>
+      <div class="hint">Notes</div><textarea data-bf="notes" placeholder="change requests for this beat, one per line…">${esc((b.notes || []).map((n) => (typeof n === 'string' ? n : n.text)).join('\n'))}</textarea></div>`).join('')}`;
+}
 function renderPrompt() {
   const el = $('#tab-prompt'); const p = app.p;
   const text = buildPrompt(p); const issues = checkProject(p); const pc = pacing(p);
@@ -558,8 +604,13 @@ document.addEventListener('click', (e) => {
     case 'noteShot': { const sh = app.p.shots[app.shotIndex()]; return app.addNote(sh.start, sh.end); }
     case 'copyPrompt': navigator.clipboard?.writeText($('#promptText').textContent).then(() => toast('Prompt copied'), () => toast('Copy failed')); return;
     case 'start': return startScreen();
+    case 'beatImport': { const f = $('#transcriptFile'); f.onchange = async () => { const file = f.files[0]; if (file) importTranscript(await file.text(), file.name); }; f.click(); return; }
+    case 'beatPaste': return modal(`<h2><span class="dot"></span>Paste a transcript</h2><p class="hint">SRT, VTT, Whisper JSON or plain text. Plain text gets estimated timings.</p><textarea id="pasteT" style="width:100%;height:220px"></textarea><div class="btnrow"><button data-m="go" class="accent">Cut into beats</button><button data-m="close">Cancel</button></div>`, (m) => { if (m === 'go') { const t = $('#pasteT').value; closeModal(); if (t.trim()) importTranscript(t, ''); } else closeModal(); });
+    case 'beatRedesign': return redesignFromBeats();
+    case 'beatApproveAll': (app.p.beats || []).forEach((b) => { b.approved = true; }); return app.commit('Approve beats');
   }
 });
+document.addEventListener('click', (e) => { const j = e.target.closest('[data-bjump]'); if (j) { const b = app.p.beats?.[+j.dataset.bjump]; if (b) app.setTime(b.start + 0.01); } });
 document.addEventListener('change', (e) => {
   const t = e.target; const d = t.dataset; const p = app.p;
   if (d.world) { p.world[d.world] = t.value; return app.commit('World'); }
@@ -586,6 +637,13 @@ document.addEventListener('change', (e) => {
     else sh[d.shot] = t.value;
     app.sel = { kind: 'shot', id: sh.id };
     return app.commit('Shot');
+  }
+  if (d.bf) {
+    const b = (p.beats || []).find((x) => x.id === t.closest('[data-beat]').dataset.beat); if (!b) return;
+    if (d.bf === 'approved') b.approved = t.checked;
+    else if (d.bf === 'notes') b.notes = t.value.split('\n').map((x) => x.trim()).filter(Boolean).map((text) => ({ text }));
+    else b[d.bf] = t.value;
+    return app.commit('Beat');
   }
   if (d.nf) { const n = p.notes.find((x) => x.id === t.closest('[data-note]').dataset.note); if (!n) return; n[d.nf] = d.nf === 't0' || d.nf === 't1' ? Math.max(0, Math.min(p.duration, num(t.value))) : t.value; if (n.t1 < n.t0) [n.t0, n.t1] = [n.t1, n.t0]; return app.commit('Note'); }
 });
@@ -732,6 +790,48 @@ async function saveToHelper(file, data, type) {
   if (!app.helper) return null;
   try { return await api(`/api/export/${encodeURIComponent(app.p.name || 'untitled')}/${encodeURIComponent(file)}`, { method: 'POST', body: data, headers: { 'content-type': type } }); } catch { return null; }
 }
+// Storyboard: one row per beat with two shot-camera stills (early and late in the beat) and the beat's words,
+// job, "what happens" and notes. This is the sheet to approve before anything is rendered.
+function wrapText(g, text, x, y, w, lh, maxLines = 4) {
+  const words = String(text || '').split(/\s+/); let line = ''; let n = 0;
+  for (const wd of words) {
+    const test = line ? `${line} ${wd}` : wd;
+    if (g.measureText(test).width > w && line) { if (n === maxLines - 1) { g.fillText(line + ' …', x, y + n * lh); return n + 1; } g.fillText(line, x, y + n * lh); n++; line = wd; } else line = test;
+  }
+  if (line) { g.fillText(line, x, y + n * lh); n++; }
+  return n;
+}
+function storyboardSheet(look) {
+  const p = app.p; const beats = p.beats || [];
+  if (!beats.length) return contactSheet(look, { stills: true });
+  const fw = 400; const fh = Math.round(fw / aspectNumber(p.aspect)); const tw = 520; const pad = 12, head = 50;
+  const rowH = Math.max(fh, 150) + pad;
+  const out = document.createElement('canvas'); out.width = pad * 4 + fw * 2 + tw; out.height = head + beats.length * rowH + pad;
+  const g = out.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, out.width, out.height);
+  g.fillStyle = '#e10600'; g.beginPath(); g.arc(pad + 8, 26, 6, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#fff'; g.font = '600 18px -apple-system, Helvetica, Arial, sans-serif'; g.fillText(`${p.title || p.name}  ·  storyboard  ·  ${beats.length} beats  ·  ${fmtS(p.duration)} s`, pad + 22, 32);
+  g.fillStyle = '#888'; g.font = '12px -apple-system, Helvetica, Arial, sans-serif'; g.textAlign = 'right'; g.fillText('BlendIt · approve the beats before rendering', out.width - pad, 32); g.textAlign = 'left';
+  beats.forEach((b, k) => {
+    const y = head + k * rowH; const len = b.end - b.start;
+    [0.25, 0.75].forEach((u, j) => { const { canvas } = frameCanvas(b.start + len * u, fw, look); g.drawImage(canvas, pad + j * (fw + pad), y, fw, fh); });
+    const col = INTENTS[b.intent]?.color || '#999';
+    const x = pad * 3 + fw * 2;
+    g.fillStyle = col; g.fillRect(x, y, 4, Math.max(fh, 150) - 4);
+    g.fillStyle = '#fff'; g.font = '600 15px -apple-system, Helvetica, Arial, sans-serif';
+    const shots = shotsInBeat(p, b).map((i) => i + 1).join(', ');
+    g.fillText(`${b.id.toUpperCase()}  ${INTENTS[b.intent]?.label || b.intent}${b.approved ? '  ✓ approved' : ''}`, x + 14, y + 16);
+    g.fillStyle = '#999'; g.font = '12px -apple-system, Helvetica, Arial, sans-serif';
+    g.fillText(`${b.start.toFixed(2)}–${b.end.toFixed(2)} s · ${len.toFixed(1)} s · energy ${b.energy} · shot ${shots}`, x + 14, y + 34);
+    g.fillStyle = '#ddd'; g.font = 'italic 13px -apple-system, Helvetica, Arial, sans-serif';
+    let yy = y + 56; yy += wrapText(g, b.text ? `“${b.text}”` : '(no words)', x + 14, yy, tw - 24, 17, 3) * 17 + 4;
+    g.font = '12px -apple-system, Helvetica, Arial, sans-serif';
+    if (b.what) { g.fillStyle = '#bbb'; yy += wrapText(g, `What: ${b.what}`, x + 14, yy, tw - 24, 16, 2) * 16 + 2; }
+    const notes = (b.notes || []).map((n) => (typeof n === 'string' ? n : n.text)).filter(Boolean);
+    if (notes.length) { g.fillStyle = '#e10600'; wrapText(g, `Notes: ${notes.join(' · ')}`, x + 14, yy, tw - 24, 16, 2); }
+  });
+  app.dirty = true;
+  return out;
+}
 // Key-frame sheet: 12 evenly spaced frames, or (stills) one frame at the middle of every shot.
 function contactSheet(look, { stills = false } = {}) {
   const p = app.p;
@@ -786,6 +886,7 @@ async function doExport(kind) {
     if (kind === 'blender') { const s = blenderScript(p); const r = await saveToHelper('export_scene.py', s, 'text/x-python'); download(`${name}_blender.py`, s, 'text/x-python'); toast(r ? `Blender script saved to ${r.path}. Run: blender --python it` : 'Blender script downloaded'); }
     if (kind === 'frames') { const c = contactSheet(); const blob = await new Promise((res) => c.toBlob(res, 'image/png')); const r = await saveToHelper('frames.png', blob, 'image/png'); download(`${name}.frames.png`, blob); toast(r ? `Frames sheet saved to ${r.path}` : 'Frames sheet downloaded'); }
     if (kind === 'stills') { const c = contactSheet(undefined, { stills: true }); const blob = await new Promise((res) => c.toBlob(res, 'image/png')); const r = await saveToHelper('stills.png', blob, 'image/png'); download(`${name}.stills.png`, blob); toast(r ? `Shot stills saved to ${r.path}` : 'Shot stills downloaded'); }
+    if (kind === 'storyboard') { const c = storyboardSheet(); const blob = await new Promise((res) => c.toBlob(res, 'image/png')); const r = await saveToHelper('storyboard.png', blob, 'image/png'); download(`${name}.storyboard.png`, blob); toast(r ? `Storyboard saved to ${r.path}` : 'Storyboard downloaded'); }
     if (kind === 'mp4') await renderMp4();
   } catch (e) { toast(`Export failed: ${e.message}`); }
 }
@@ -851,6 +952,8 @@ async function bootRender() {
     frame(t, width = 1280, q = 0.92) { const { canvas } = frameCanvas(t, width, look); return canvas.toDataURL('image/jpeg', q); },
     contactSheet(opts) { return contactSheet(look, opts || {}).toDataURL('image/png'); },
     stills() { return contactSheet(look, { stills: true }).toDataURL('image/png'); },
+    storyboard() { return storyboardSheet(look).toDataURL('image/png'); },
+    beats: app.p.beats || [],
     prompt() { return buildPrompt(app.p); },
   };
   window.__blenditReady = true;
@@ -858,4 +961,4 @@ async function bootRender() {
 boot();
 
 // exposed for headless checks
-window.__blenditApi = { applyCameraPreset: (si, id, subj) => { applyCameraPreset(app.p, si, id, subj); app.commit('Template'); }, exportSheet: () => exportSheet(app.p), buildPrompt: () => buildPrompt(app.p), checkProject: () => checkProject(app.p), doExport, contactSheet, renderMp4, loadExample: async (id) => loadProject(await api(`/examples/${id}/project.json`)), select: (s) => app.select(s), showTab, setTime: (t) => app.setTime(t), setLook: (l) => { app.look = l; syncTopbar(); app.dirty = true; }, closeModal, frameAll };
+window.__blenditApi = { applyCameraPreset: (si, id, subj) => { applyCameraPreset(app.p, si, id, subj); app.commit('Template'); }, exportSheet: () => exportSheet(app.p), buildPrompt: () => buildPrompt(app.p), checkProject: () => checkProject(app.p), doExport, contactSheet, renderMp4, loadExample: async (id) => loadProject(await api(`/examples/${id}/project.json`)), select: (s) => app.select(s), showTab, setTime: (t) => app.setTime(t), setLook: (l) => { app.look = l; syncTopbar(); app.dirty = true; }, closeModal, frameAll, importTranscript, storyboard: () => storyboardSheet().toDataURL('image/png') };
