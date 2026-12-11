@@ -13,9 +13,31 @@ import { estimateCost } from '../src/core/describe.js';
 import { blenderScript } from '../src/core/blender.js';
 import { normalizeProject } from '../src/core/model.js';
 import { KIE, kieRequest, kieUpload, kieCreate, parseRecord, kieKey } from './kie.mjs';
+import { addonsByStage, installCommand, parseCheckOutput, packSummary } from '../src/core/addons.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WEB = path.join(ROOT, 'web-dist');
+const ADDONS = path.join(ROOT, 'blender', 'addons');
+const ADDON_STATUS = path.join(ROOT, '.cache', 'addons-status.json');
+const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
+let addonCheck = null; // one Blender check at a time
+function runAddonCheck() {
+  if (addonCheck) return addonCheck;
+  const bl = findBlender();
+  if (!bl) return Promise.resolve({ error: 'Blender not found' });
+  addonCheck = new Promise((resolve) => {
+    let out = '';
+    const pr = spawn(bl, ['-b', '--python', path.join(ADDONS, 'check_pack.py'), '--', '--pack', path.join(ADDONS, 'pack.json')], { stdio: ['ignore', 'pipe', 'ignore'] });
+    pr.stdout.on('data', (d) => { out += d; });
+    pr.on('close', () => {
+      const st = parseCheckOutput(out);
+      if (st) { fs.mkdirSync(path.dirname(ADDON_STATUS), { recursive: true }); fs.writeFileSync(ADDON_STATUS, JSON.stringify({ ...st, checked: new Date().toISOString() }, null, 1)); }
+      addonCheck = null;
+      resolve(st ? { ...st, checked: new Date().toISOString() } : { error: 'Blender did not report a pack status' });
+    });
+  });
+  return addonCheck;
+}
 const PROJECTS = path.resolve(process.env.BLENDIT_PROJECTS || path.join(ROOT, 'projects'));
 const EXAMPLES = path.join(ROOT, 'examples');
 const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
@@ -143,6 +165,15 @@ async function handle(req, res, opts) {
     const out = path.join(dir, `${name}.blend`);
     await new Promise((resolve, reject) => { const pr = spawn(bl, ['-b', '--factory-startup', '--python', py, '--', out], { stdio: 'ignore' }); pr.on('close', (c) => (c === 0 ? resolve() : reject(new Error(`Blender exited ${c}`)))); });
     return json(res, 200, { ok: true, script: path.relative(ROOT, py), blend: path.relative(ROOT, out) });
+  }
+  if (p === '/api/addons' && m === 'GET') {
+    const pack = readJson(path.join(ADDONS, 'pack.json')); if (!pack) return json(res, 500, { error: 'blender/addons/pack.json missing' });
+    const status = readJson(ADDON_STATUS);
+    return json(res, 200, { summary: packSummary(pack, status), stages: addonsByStage(pack, status), paid: pack.paid_flagged || [], skipped: pack.skipped || [], status: status ? { blender: status.blender, enabled: status.enabled, total: status.total, ok: status.ok, checked: status.checked } : null, install: installCommand({ script: path.join(ADDONS, 'install_pack.py') }), blender: !!findBlender() });
+  }
+  if (p === '/api/addons/check' && m === 'POST') {
+    const st = await runAddonCheck();
+    return json(res, st.error ? 500 : 200, st.error ? st : { ok: st.ok, enabled: st.enabled, total: st.total, blender: st.blender, checked: st.checked });
   }
   if (p === '/api/generate/estimate') {
     const q = Object.fromEntries(u.searchParams); return json(res, 200, estimateCost({ model: q.model, resolution: q.resolution || '480P', seconds: +q.seconds || 10, refSeconds: +(q.refSeconds ?? q.seconds) || 0 }));

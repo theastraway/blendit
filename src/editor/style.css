@@ -108,3 +108,14 @@ kbd { background: #000; border: 1px solid #444; border-bottom-width: 2px; border
 /* render mode: only the shot canvas */
 body.render #app { display: none; }
 body.render { background: #000; }
+
+/* Add-ons tab */
+.astage { margin: 10px 0 4px; }
+.astage .ahead { border-bottom: 1px solid #2c2c33; padding-bottom: 3px; margin-bottom: 4px; }
+.addon { padding: 5px 0 6px; border-bottom: 1px dashed #24242a; }
+.addon .desc { margin: 2px 0; }
+.ab { font-size: 10px; padding: 1px 5px; border-radius: 8px; margin-left: 4px; background: #333; color: #ccc; }
+.ab.on { background: #1f4d2e; color: #9fe6b4; }
+.ab.off { background: #4d401f; color: #f0d48a; }
+.ab.miss { background: #4d1f24; color: #f2a0a8; }
+.ab.tool { background: #23334d; color: #a9c6f2; }

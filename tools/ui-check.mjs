@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Headless end-to-end check of the editor with system Chrome. Needs the helper running (npm start).
-//   node tools/ui-check.mjs [--url http://127.0.0.1:5830] [--screens docs/screens]
+//   node tools/ui-check.mjs [--url http://127.0.0.1:5830] [--screens docs/screens] [--timeout 30000]  (raise it on a busy machine)
 // Verifies: the 3D view renders (non-blank pixels), a template applies, a shot sheet exports,
 // the 12-frame sheet renders, and the in-browser MP4 render works. Saves screenshots.
 import fs from 'node:fs';
@@ -18,14 +18,16 @@ fs.mkdirSync(SCREENS, { recursive: true });
 const results = [];
 const ok = (name, pass, info = '') => { results.push({ name, pass, info }); console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}${info ? `  (${info})` : ''}`); };
 
-const browser = await puppeteer.launch({ executablePath: findChrome(), headless: true, args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--use-angle=swiftshader', '--window-size=1600,960'], defaultViewport: { width: 1600, height: 960, deviceScaleFactor: 1 } });
+const browser = await puppeteer.launch({ executablePath: findChrome(), headless: true, protocolTimeout: Math.max(180000, +flag('timeout', 30000) * 2), args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--use-angle=swiftshader', '--window-size=1600,960'], defaultViewport: { width: 1600, height: 960, deviceScaleFactor: 1 } });
 const page = await browser.newPage();
+const TIMEOUT = +flag('timeout', 30000);
+page.setDefaultTimeout(TIMEOUT); page.setDefaultNavigationTimeout(TIMEOUT);
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 try {
   await page.goto(`${URL0}/?example=snowy-pass&nostart=1`, { waitUntil: 'load' });
-  await page.waitForFunction('window.__blenditReady === true', { timeout: 30000 });
+  await page.waitForFunction('window.__blenditReady === true', { timeout: TIMEOUT });
   await page.evaluate(() => { window.__blenditApi.setTime(5.2); });
   await new Promise((r) => setTimeout(r, 1200));
 
@@ -95,6 +97,20 @@ try {
   ok('Beats tab: notes and approve save to the beat', edited.approved && edited.notes[0]?.text === 'tighter on the host', JSON.stringify(edited));
   await new Promise((r) => setTimeout(r, 800));
   await page.screenshot({ path: path.join(SCREENS, '08-beats-tab.png') });
+  // 8) Add-ons tab: the free Blender add-on pack by stage, with live status from the helper
+  await page.click('#tabs button[data-tab="addons"]');
+  await page.waitForFunction(() => document.querySelectorAll('#tab-addons .addon').length > 30, { timeout: TIMEOUT });
+  await new Promise((r) => setTimeout(r, 800));
+  const ad = await page.evaluate(() => ({
+    visible: !document.querySelector('#tab-addons').hidden,
+    addons: document.querySelectorAll('#tab-addons .addon').length,
+    stages: [...document.querySelectorAll('#tab-addons .ahead b')].map((b) => b.textContent),
+    paid: document.querySelector('#tab-addons .issue.warn')?.textContent || '',
+    status: document.querySelector('#addonsStatus')?.textContent || '',
+  }));
+  ok('Add-ons tab: free pack listed by stage, paid one flagged', ad.visible && ad.addons >= 40 && ad.stages.length === 7 && ad.paid.includes('Grain Operator'), JSON.stringify({ ...ad, paid: ad.paid.slice(0, 40) }));
+  await page.evaluate(() => { document.querySelector('#tab-addons').scrollTop = 0; });
+  await page.screenshot({ path: path.join(SCREENS, '09-addons-tab.png') });
   ok('No page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 } catch (e) {
   ok('UI check ran', false, e.stack || e.message);
