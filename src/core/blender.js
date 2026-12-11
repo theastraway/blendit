@@ -1,7 +1,9 @@
 // Blender exporter: bakes the project (camera, lens, focus, grey-box objects) into a standalone
 // Python script for Blender 4.x / 5.x. Run: blender -b --python export_scene.py -- out.blend
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
-import { CATALOG, GROUNDS } from './model.js';
+import { GROUNDS, objectParts } from './model.js';
+import { normalizeSim, simFrames } from './sims.js';
+import { SIM_PY } from './blender_sims.js';
 import { evaluate } from './evaluate.js';
 import { buildPrompt, presetLabel } from './describe.js';
 import { roadMeshes } from './roads.js';
@@ -29,19 +31,19 @@ function toBlender(m, isCamera) {
   return { loc: [r4(p.x), r4(p.y), r4(p.z)], quat: [r4(q.w), r4(q.x), r4(q.y), r4(q.z)] };
 }
 
-function partsFor(type) {
-  const cat = CATALOG[type] || CATALOG.box;
-  return cat.parts.map((pt) => {
+function partsFor(o) {
+  return objectParts(o).map((pt) => {
     const rot = pt.rot || [0, 0, 0];
     const m = new Matrix4().compose(new Vector3(...pt.at), new Quaternion().setFromEuler(new Euler(rot[0] * Math.PI / 180, rot[1] * Math.PI / 180, rot[2] * Math.PI / 180)), new Vector3(1, 1, 1));
     const b = toBlender(m, false);
     const sc = pt.scale || [1, 1, 1];
     let dims;
+    const role = pt.sim ? { role: pt.sim } : {};
     if (pt.shape === 'profile') return { shape: 'mesh', ...profileMesh(pt), dims: [], loc: b.loc, quat: b.quat, scale: [sc[0], sc[2], sc[1]], tone: pt.tone || 0 };
     if (pt.shape === 'box') dims = [pt.size[0], pt.size[2], pt.size[1]];
     else if (pt.shape === 'cyl' || pt.shape === 'cone') dims = [pt.size[0], pt.size[1]];
     else dims = [pt.size[0]];
-    return { shape: pt.shape, dims, loc: b.loc, quat: b.quat, scale: [sc[0], sc[2], sc[1]], tone: pt.tone || 0, seg: pt.seg || 24 };
+    return { shape: pt.shape, dims, loc: b.loc, quat: b.quat, scale: [sc[0], sc[2], sc[1]], tone: pt.tone || 0, seg: pt.seg || 24, ...role };
   });
 }
 
@@ -50,7 +52,15 @@ export function bakeForBlender(p, opts = {}) {
   const frames = Math.max(1, Math.round(p.duration * fps));
   const res = opts.resolution || [1280, 720];
   const cam = [];
-  const objs = p.objects.map((o) => ({ id: o.id, name: o.name, type: o.type, scale: [o.scale[0], o.scale[2], o.scale[1]], parts: partsFor(o.type), frames: [] }));
+  const caches = opts.simCaches || {};
+  const objs = p.objects.map((o) => {
+    const ob = { id: o.id, name: o.name, type: o.type, scale: [o.scale[0], o.scale[2], o.scale[1]], parts: partsFor(o), frames: [] };
+    if (o.type === 'sim') {
+      const s = normalizeSim(o.sim);
+      ob.sim = { ...s, fps, frames: simFrames(s, fps), start_frame: Math.max(1, Math.round(s.start * fps) + 1), cache: caches[o.id] || null };
+    }
+    return ob;
+  });
   const moving = new Set(p.objects.filter((o) => o.keys.length > 1).map((o) => o.id));
   for (let f = 0; f < frames; f++) {
     const t = Math.min(p.duration, f / fps);
@@ -89,7 +99,7 @@ export function blenderScript(p, opts = {}) {
 # Run:  blender -b --python export_scene.py -- /path/to/out.blend
 #       add  --beat b03  to set the frame range to one beat (then render with -a for just that beat)
 #  or open Blender, Scripting tab, open this file, Run Script.
-import bpy, json, sys, math
+import bpy, json, sys, math, os, glob
 
 DATA = json.loads(r'''${data.replace(/'''/g, "' ' '")}''')
 
@@ -139,6 +149,7 @@ def add_part(pt, mat, parent, coll):
     o.parent = parent
     return o
 
+${SIM_PY}
 def main():
     argv = sys.argv
     rest = argv[argv.index('--') + 1:] if '--' in argv else []
@@ -176,19 +187,31 @@ def main():
     sun = bpy.data.lights.new('Sun', 'SUN'); sun.energy = 3
     so = bpy.data.objects.new('Sun', sun); so.rotation_euler = (math.radians(50), math.radians(10), math.radians(30)); coll.objects.link(so)
     # objects
+    roots = {}
     for ob in DATA['objects']:
         root = bpy.data.objects.new(ob['name'], None)
+        roots[ob['id']] = root
         root.empty_display_type = 'ARROWS'; root.empty_display_size = 0.5
         coll.objects.link(root)
         root.rotation_mode = 'QUATERNION'
         root.scale = tuple(ob['scale'])
         root['blendit_type'] = ob['type']
         for pt in ob['parts']:
-            add_part(pt, dark if pt.get('tone') else grey, root, coll)
+            part = add_part(pt, dark if pt.get('tone') else grey, root, coll)
+            if pt.get('role'):
+                part.name = '%s %s' % (ob['name'], pt['role']); part['blendit_sim_role'] = pt['role']
         for i, fr in enumerate(ob['frames']):
             root.location = fr[0:3]; root.rotation_quaternion = fr[3:7]
             if len(ob['frames']) > 1:
                 root.keyframe_insert('location', frame=i + 1); root.keyframe_insert('rotation_quaternion', frame=i + 1)
+    # sims: bake for real (grains cache, fracture, cloth) after every object is placed
+    bpy.context.view_layer.update()
+    sim_report = []
+    for ob in DATA['objects']:
+        if ob.get('sim'):
+            sim_report.append(build_sim(ob, roots[ob['id']], coll))
+    if sim_report:
+        st = bpy.data.texts.new('blendit_sims.txt'); st.write(chr(10).join(sim_report))
     # camera
     cd = bpy.data.cameras.new('BlendIt Camera')
     cd.sensor_fit = 'HORIZONTAL'; cd.sensor_width = 36.0; cd.clip_start = 0.05; cd.clip_end = 2000

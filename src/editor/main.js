@@ -22,6 +22,7 @@ import { blenderScript } from '../core/blender.js';
 import { addonsByStage, installCommand, packSummary } from '../core/addons.js';
 import ADDON_PACK from '../../blender/addons/pack.json';
 import { subjectVisibility } from '../core/visibility.js';
+import { SIM_PRESETS, SIM_MATERIALS, COLLIDERS, applySimPreset, normalizeSim, simLabel, simFrames, describeSim } from '../core/sims.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -171,6 +172,7 @@ async function editAction(action, extra = {}) {
 // ---------------------------------------------------------------- selection + gizmo
 function selObject() { return app.sel && (app.sel.kind === 'object' || app.sel.kind === 'objkey') ? app.p.objects.find((o) => o.id === app.sel.id) : null; }
 function selCamKey() { return app.sel?.kind === 'camkey' ? app.p.camera.keys.find((k) => k.id === app.sel.id) : null; }
+world.onRebuild = () => reattachGizmo();
 function reattachGizmo() {
   gizmo.detach();
   const s = app.sel; if (!s) return;
@@ -404,6 +406,7 @@ function addObject(type) {
   o.keys[0].s = 0;
   if (type === 'person') o.name = nextName('Person');
   if (type === 'car') o.name = nextName('Car');
+  if (type === 'sim') { o.sim = normalizeSim({ ...o.sim, start: r2(sceneAt(app.p, app.t)) }); o.name = nextName(simLabel(o.sim)); }
   app.p.objects.push(o); app.sel = { kind: 'object', id: o.id }; app.commit(`Add ${type}`); toast(`Added ${CATALOG[type].label}. Drag it, or add path keys in the inspector.`);
   void s;
 }
@@ -447,7 +450,7 @@ function syncTopbar() {
   $('#durIn').value = app.p.duration;
 }
 function renderPalette() {
-  const order = ['person', 'car', 'truck', 'bike', 'box', 'crate', 'cylinder', 'ball', 'wall', 'ramp', 'tree', 'rock', 'mountain', 'building', 'tower', 'lamp', 'barrier', 'chair', 'table', 'water'];
+  const order = ['person', 'car', 'truck', 'bike', 'box', 'crate', 'cylinder', 'ball', 'wall', 'ramp', 'tree', 'rock', 'mountain', 'building', 'tower', 'lamp', 'barrier', 'chair', 'table', 'water', 'sim'];
   $('#palette').innerHTML = order.filter((t) => CATALOG[t]).map((t) => `<button data-add="${t}">+ ${esc(CATALOG[t].label)}</button>`).join('');
 }
 function renderOutliner() {
@@ -467,6 +470,20 @@ function renderWorldPanel() {
 }
 function fieldNum(label, attr, v, step = 0.1, extra = '') { return `<div class="field"><span>${label}</span><input type="number" step="${step}" ${attr} value="${v === '' || v == null ? '' : r2(v)}" ${extra}/></div>`; }
 function xyz(label, attr, v) { return `<div class="field"><span>${label}</span><div class="xyz">${[0, 1, 2].map((i) => `<input type="number" step="0.1" ${attr}="${i}" value="${r2(v[i])}" title="${'xyz'[i]}" />`).join('')}</div></div>`; }
+// Sim settings: one-click preset plus the fields that preset uses. Bakes for real on Blender export.
+function simFields(o) {
+  const s = normalizeSim(o.sim); const fps = app.p.fps || 24;
+  const sel = (f, list, v) => `<select data-sim="${f}">${list.map((x) => `<option value="${x}" ${v === x ? 'selected' : ''}>${x}</option>`).join('')}</select>`;
+  return `<h4>Sim <span class="hint">${esc(s.kind)}, bakes on Blender export</span></h4>
+    <div class="field"><span>Preset</span><select data-sim="preset">${Object.entries(SIM_PRESETS).map(([id, x]) => `<option value="${id}" ${s.preset === id ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select></div>
+    ${s.kind === 'grains' ? `<div class="field"><span>Material</span>${sel('material', SIM_MATERIALS, s.material)}</div><div class="field"><span>Collider</span>${sel('collider', COLLIDERS, s.collider)}</div>` : ''}
+    ${fieldNum('Size (m)', 'data-sim="size"', s.size, 0.1)}
+    ${fieldNum('Starts (s)', 'data-sim="start"', s.start, 0.1)}
+    ${fieldNum('Length (s)', 'data-sim="dur"', s.dur, 0.1)}
+    ${s.kind === 'fracture' ? fieldNum('Pieces', 'data-sim="pieces"', s.pieces, 1) : ''}
+    ${s.kind !== 'grains' ? fieldNum('Drop height (m)', 'data-sim="height"', s.height, 0.1) : ''}
+    <div class="hint">${esc(describeSim(o))}. ${simFrames(s, fps)} frames at ${fps} fps. Export &gt; Blender bakes it into the .blend.</div>`;
+}
 function renderInspector() {
   const el = $('#tab-inspect'); const p = app.p; const s = app.sel;
   const si = app.shotIndex(); const sh = p.shots[si];
@@ -495,6 +512,7 @@ function renderInspector() {
     el.innerHTML = `<h3>${esc(CATALOG[o.type]?.label || o.type)}</h3>
       <div class="field"><span>Name</span><input data-obj-f="name" value="${esc(o.name)}" /></div>
       <div class="field"><span>Look</span><input data-obj-f="desc" value="${esc(o.desc || '')}" placeholder="e.g. red parka, black hair" /></div>
+      ${o.type === 'sim' ? simFields(o) : ''}
       ${xyz('Scale', 'data-objscale', o.scale)}
       <div class="field"><span>Heading</span><label class="chk"><input type="checkbox" data-obj-f="autoHeading" ${o.autoHeading ? 'checked' : ''}/> face direction of travel</label></div>
       <h4>Path keys (scene time) <span class="hint">now ${cs.toFixed(2)} s</span></h4>
@@ -711,6 +729,12 @@ document.addEventListener('change', (e) => {
   if (k && d.ckh !== undefined) { const w = keyWorldPos(p, k); const dy = num(t.value) - w[1]; k.pos[1] += dy; return app.commit('Key'); }
   const o = selObject();
   if (o && d.objF) { o[d.objF] = t.type === 'checkbox' ? t.checked : t.value; return app.commit('Object'); }
+  if (o && d.sim) {
+    const f = d.sim; const prev = normalizeSim(o.sim);
+    if (f === 'preset') { o.sim = applySimPreset(prev, t.value); if (o.name.startsWith(simLabel(prev))) o.name = nextName(simLabel(o.sim)); }
+    else o.sim = normalizeSim({ ...prev, [f]: ['material', 'collider'].includes(f) ? t.value : num(t.value) });
+    return app.commit('Sim');
+  }
   if (o && d.objscale !== undefined) { o.scale[+d.objscale] = Math.max(0.05, num(t.value)); return app.commit('Scale'); }
   if (o && (d.okf || d.okpos !== undefined)) { const i = +t.closest('[data-ok]').dataset.ok; const key = o.keys[i]; if (d.okf === 'pose') key.pose = t.value; else if (d.okf) key[d.okf] = num(t.value); else key.pos[+d.okpos] = num(t.value); return app.commit('Path key'); }
   if (o && d.follow !== undefined) { const sh = p.shots[app.shotIndex()]; convertFollow(sh, t.value ? { id: o.id, mode: t.value } : null); return app.commit('Follow'); }
@@ -977,6 +1001,13 @@ async function doExport(kind) {
     if (kind === 'prompt') { const s = buildPrompt(p); const r = await saveToHelper('prompt.txt', s, 'text/plain'); download(`${name}.prompt.txt`, s, 'text/plain'); toast(r ? `Prompt saved to ${r.path}` : 'Prompt downloaded'); }
     if (kind === 'project') download(`${name}.blendit.json`, JSON.stringify(p, null, 1), 'application/json');
     if (kind === 'blender') { const s = blenderScript(p); const r = await saveToHelper('export_scene.py', s, 'text/x-python'); download(`${name}_blender.py`, s, 'text/x-python'); toast(r ? `Blender script saved to ${r.path}. Run: blender --python it` : 'Blender script downloaded'); }
+    if (kind === 'blend') {
+      if (!app.helper) return toast('Open BlendIt with npm start to build the .blend (it runs Blender for you)');
+      modal('<h2><span class="dot"></span>Building the .blend</h2><p>Baking sims and writing the scene in Blender. Grains sims take about a minute the first time, then reuse their cache.</p>', () => {});
+      let r; try { r = await api('/api/blender', { method: 'POST', body: JSON.stringify({ project: p }) }); } catch (e) { closeModal(); throw e; }
+      const sims = r.sims ? `<h3>Sims</h3>${r.sims.report.map((l) => `<div class="issue ${/FAILED|NOT BAKED/.test(l) ? 'warn' : ''}">${esc(l)}</div>`).join('')}${r.sims.skipped.map((x) => `<div class="issue warn">${esc(x.id)}: ${esc(x.why)}</div>`).join('')}` : '';
+      modal(`<h2><span class="dot"></span>${r.blend ? 'Blender file ready' : 'Blender script ready'}</h2><p>${esc(r.blend || r.script)}</p>${r.note ? `<p class="hint">${esc(r.note)}</p>` : ''}${sims}<div class="btnrow"><button data-m="close">Close</button></div>`, () => closeModal());
+    }
     if (kind === 'frames') { const c = contactSheet(); const blob = await new Promise((res) => c.toBlob(res, 'image/png')); const r = await saveToHelper('frames.png', blob, 'image/png'); download(`${name}.frames.png`, blob); toast(r ? `Frames sheet saved to ${r.path}` : 'Frames sheet downloaded'); }
     if (kind === 'stills') { const c = contactSheet(undefined, { stills: true }); const blob = await new Promise((res) => c.toBlob(res, 'image/png')); const r = await saveToHelper('stills.png', blob, 'image/png'); download(`${name}.stills.png`, blob); toast(r ? `Shot stills saved to ${r.path}` : 'Shot stills downloaded'); }
     if (kind === 'storyboard') { const c = storyboardSheet(); const blob = await new Promise((res) => c.toBlob(res, 'image/png')); const r = await saveToHelper('storyboard.png', blob, 'image/png'); download(`${name}.storyboard.png`, blob); toast(r ? `Storyboard saved to ${r.path}` : 'Storyboard downloaded'); }
@@ -1054,4 +1085,4 @@ async function bootRender() {
 boot();
 
 // exposed for headless checks
-window.__blenditApi = { applyCameraPreset: (si, id, subj) => { applyCameraPreset(app.p, si, id, subj); app.commit('Template'); }, exportSheet: () => exportSheet(app.p), buildPrompt: () => buildPrompt(app.p), checkProject: () => checkProject(app.p), doExport, contactSheet, renderMp4, loadExample: async (id) => loadProject(await api(`/examples/${id}/project.json`)), select: (s) => app.select(s), showTab, setTime: (t) => app.setTime(t), setLook: (l) => { app.look = l; syncTopbar(); app.dirty = true; }, closeModal, frameAll, importTranscript, storyboard: () => storyboardSheet().toDataURL('image/png') };
+window.__blenditApi = { applyCameraPreset: (si, id, subj) => { applyCameraPreset(app.p, si, id, subj); app.commit('Template'); }, exportSheet: () => exportSheet(app.p), buildPrompt: () => buildPrompt(app.p), checkProject: () => checkProject(app.p), doExport, contactSheet, renderMp4, loadExample: async (id) => loadProject(await api(`/examples/${id}/project.json`)), select: (s) => app.select(s), showTab, setTime: (t) => app.setTime(t), setLook: (l) => { app.look = l; syncTopbar(); app.dirty = true; }, closeModal, frameAll, importTranscript, storyboard: () => storyboardSheet().toDataURL('image/png'), exportProject: () => JSON.stringify(app.p), setTarget: (x, z) => { controls.target.set(x, 0, z); controls.update(); }, proxyMeshes: () => { world.syncObjects(app.p); let n = 0; for (const o of app.p.objects) { if (o.type !== 'sim') continue; world.objects.get(o.id)?.userData.inner.traverse((m) => { if (m.isMesh) n++; }); } return n; } };

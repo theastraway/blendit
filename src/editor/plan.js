@@ -1,5 +1,5 @@
 // Top-down plan view on a 2D canvas: footprints, paths, camera keys and the current frustum.
-import { CATALOG } from '../core/model.js';
+import { CATALOG, objectSize } from '../core/model.js';
 import { evaluate, keyWorldPos, takes, objectState, hfovDeg, worldToOffset, followBase, sceneAt } from '../core/evaluate.js';
 import { shotAt } from '../core/model.js';
 import { smoothPath } from '../core/roads.js';
@@ -86,8 +86,8 @@ export class PlanView {
     const sel = this.app.sel;
     for (const o of p.objects) {
       const st = ev.objects[o.id]; if (!st) continue;
-      const cat = CATALOG[o.type] || CATALOG.box;
-      const sw = cat.size[0] * o.scale[0], sd = cat.size[2] * o.scale[2];
+      const cat = CATALOG[o.type] || CATALOG.box; const sz = objectSize(o);
+      const sw = sz[0] * o.scale[0], sd = sz[2] * o.scale[2];
       const [cx, cy] = this.toScreen(st.pos[0], st.pos[2]);
       ctx.save(); ctx.translate(cx, cy); ctx.rotate(-(st.rotY * Math.PI) / 180);
       const isSel = sel?.kind === 'object' && sel.id === o.id;
@@ -129,10 +129,10 @@ export class PlanView {
     const ev = evaluate(p, this.app.t);
     const [wx, wz] = this.toWorld(sx, sy);
     for (const o of [...p.objects].reverse()) {
-      const st = ev.objects[o.id]; const cat = CATALOG[o.type] || CATALOG.box;
+      const st = ev.objects[o.id]; const sz = objectSize(o);
       const h = (-st.rotY * Math.PI) / 180; const dx = wx - st.pos[0], dz = wz - st.pos[2];
       const lx = dx * Math.cos(h) + dz * Math.sin(h), lz = -dx * Math.sin(h) + dz * Math.cos(h);
-      if (Math.abs(lx) <= (cat.size[0] * o.scale[0]) / 2 + 0.2 && Math.abs(lz) <= (cat.size[2] * o.scale[2]) / 2 + 0.2) return { kind: 'object', id: o.id };
+      if (Math.abs(lx) <= (sz[0] * o.scale[0]) / 2 + 0.2 && Math.abs(lz) <= (sz[2] * o.scale[2]) / 2 + 0.2) return { kind: 'object', id: o.id };
     }
     return null;
   }

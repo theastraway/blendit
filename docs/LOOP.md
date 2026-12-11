@@ -17,6 +17,7 @@ MPFB humans, and the free Blender add-on pack (`blender/addons`, see `blendit ad
 | GPU sand/snow/jello/mud/water | `blender/addons/mpm_grains.py` | Shipped (this change) |
 | HappyWan v2v generate (whole clip) | `/api/generate`, `server/kie.mjs` | Verified live Dec 11 (PR #1): upload + `happywan/video-prime` edit, 3 s 1080P = 257.6 credits |
 | Edit the real video (VSE edit.blend, REAL lane, trim round-trip, H.264 fast-start export) | `src/core/edit.js`, `server/edit.mjs`, `blendit edit`, `/api/edit` | Shipped (to-do edcb5835) |
+| Sim objects (sand/snow/jello/mud/water, fracture, cloth) baked into the .blend | `src/core/sims.js`, `blendit sim`, docs/SIMS.md | Shipped (follow-up 5) |
 | Re-edit loop | none | To build |
 
 ## The loop
@@ -69,5 +70,5 @@ pcam_solver) lets 3D overlays (logos, titles, MIND props) stick to the real clip
 2. **Per-beat v2v with cache**: `render --real` per beat, fingerprint cache, continuity frame, cost gate.
 3. **Edit stage**: `blendit edit` → VSE `.blend` with beat strips, SRT, music, BPM markers; Real lane in the editor.
 4. **Re-edit loop**: note → redesign one beat → re-render → re-v2v → swap, with a diff view of what re-billed.
-5. **Sims in BlendIt**: a "Sim" object type (sand pour, snow, fracture, cloth) that exports to Blender via
+5. **Sims in BlendIt** (shipped, see docs/SIMS.md): a "Sim" object type (sand pour, snow, fracture, cloth) that exports to Blender via
    `mpm_grains` / cell_fracture / NeDO and shows a proxy in the 3D view.

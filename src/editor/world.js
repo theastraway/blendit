@@ -1,6 +1,6 @@
 // The three.js world: grey-box objects (with an articulated mannequin), ground, helpers and looks.
 import * as THREE from 'three';
-import { CATALOG, GROUNDS } from '../core/model.js';
+import { GROUNDS, objectParts, objectSize } from '../core/model.js';
 import { evaluate, keyWorldPos, takes, sceneAt, outputAt, objectState, cameraForward } from '../core/evaluate.js';
 import { roadMeshes } from '../core/roads.js';
 
@@ -14,6 +14,16 @@ function makeMats(base = 0x9a9a9a) {
     grey: new THREE.MeshStandardMaterial({ color: base, roughness: 0.85, metalness: 0 }),
     sketch: new THREE.MeshBasicMaterial({ color: 0xffffff, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }),
   };
+}
+
+// Sim proxy colours: emitter tinted by material, result/collider/domain in quieter tones.
+const SIM_TINT = { sand: 0xc29e66, snow: 0xf2f5ff, jello: 0xe0303f, mud: 0x5a3f28, water: 0x4a86e8, concrete: 0xa09a92, cloth: 0x8c1f24 };
+function simMats(role, sim = {}) {
+  const tint = SIM_TINT[sim.kind === 'fracture' ? 'concrete' : sim.kind === 'cloth' ? 'cloth' : sim.material] ?? 0xc29e66;
+  const color = role === 'collider' ? 0x6f7680 : role === 'domain' ? 0x55606a : tint;
+  const m = makeMats(color);
+  if (role === 'result' || role === 'domain') { m.grey.transparent = true; m.grey.opacity = role === 'domain' ? 0.25 : 0.55; }
+  return m;
 }
 
 export const depthMaterial = new THREE.ShaderMaterial({
@@ -303,7 +313,7 @@ export class World {
 
   syncObjects(p) {
     this.syncRoads(p);
-    const sig = p.objects.map((o) => `${o.id}:${o.type}:${o.scale.join(',')}`).join('|') + '|' + p.world.ground;
+    const sig = p.objects.map((o) => `${o.id}:${o.type}:${o.scale.join(',')}${o.sim ? ':' + JSON.stringify(o.sim) : ''}`).join('|') + '|' + p.world.ground;
     if (sig === this.sig) return;
     this.sig = sig;
     for (const [, g] of this.objects) this.content.remove(g);
@@ -316,14 +326,17 @@ export class World {
       if (o.type === 'person') g = buildMannequin(mats);
       else {
         g = new THREE.Group();
-        for (const pt of (CATALOG[o.type] || CATALOG.box).parts) g.add(partMesh(pt, mats));
+        for (const pt of objectParts(o)) {
+          const m = partMesh(pt, pt.sim ? simMats(pt.sim, o.sim) : mats);
+          g.add(m);
+        }
       }
       const outer = new THREE.Group();
       outer.add(g);
       g.scale.set(...o.scale);
-      const cat = CATALOG[o.type] || CATALOG.box;
+      const size = objectSize(o);
       if (!['water', 'mountain'].includes(o.type)) {
-        const blob = contactShadow(cat.size[0] * o.scale[0], cat.size[2] * o.scale[2]);
+        const blob = contactShadow(size[0] * o.scale[0], size[2] * o.scale[2]);
         blob.position.y = 0.02;
         outer.add(blob);
         outer.userData.blob = blob;
@@ -335,6 +348,7 @@ export class World {
       this.content.add(outer);
     }
     this.setLook(this.look);
+    this.onRebuild?.(); // the old groups are gone: let the editor re-attach its gizmo
   }
 
   // Place everything at output time t.
