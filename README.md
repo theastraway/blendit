@@ -202,6 +202,22 @@ Even with both set, the editor asks you to confirm the price before it sends. Th
 
 The request path was verified live on 2026-12-11: the helper uploads the MP4 to Kie's file upload (`kieai.redpandaai.co/api/file-stream-upload`, under a unique file name), then calls `createTask` on `happywan/video-prime` in edit mode (`reference_task_type: "edit"`, `duration: -1`, `aspect_ratio: "adaptive"`). A 3 s edit at 1080P cost 257.6 credits and finished in about 2 minutes. `GET /api/generate/<taskId>` returns `state`, `urls` and `credits`. The request and response shapes live in `server/kie.mjs`, and the captured responses in `tools/fixtures/kie/` are checked by `npm test`.
 
+### Real footage per beat: `render --real`
+
+```bash
+node tools/blendit.mjs render projects/x/project.json --real                     # plan + cost only, sends nothing
+BLENDIT_SEND=1 node tools/blendit.mjs render projects/x/project.json --real --yes --max-usd 5
+#   [--prime] [--res 1080P|720P] [--only b02,b05] [--force] [--no-continuity]
+```
+
+For each beat, BlendIt renders the blockout clip (`beats/bNN.mp4`), uploads it, and runs one HappyWan edit task. The result is trimmed to the beat's exact length and frame size as `real/real_bNN.mp4`. The beats are then joined into `real.mp4`. A beat with no real clip yet (for example one left out by `--only`) is filled with its blockout, so the cut is always full length.
+
+- **Cost first.** Every run prints each beat's action (`send`, `cached`, `resume`) and the estimated credits. Kie bills input plus output seconds. Nothing is sent unless `BLENDIT_SEND=1` and `--yes` are both set and the total is under `--max-usd`. The Kie balance is checked (free) before the first upload.
+- **Never pays twice.** `real/manifest.json` stores a key per beat: the beat fingerprint (camera, shots, scene) plus the prompt, model and resolution. A re-run with no changes sends nothing. Changing one beat re-sends only that beat. A task that was created but not finished (crash, timeout) is resumed on the next run without a new charge. Kie does not bill failed tasks, so a failed beat is simply sent again.
+- **Continuity.** The previous beat's last real frame is sent as Image1, so the people, vehicles, location and grade carry across the cut. It is deliberately not part of the cache key, so re-doing one beat never re-bills its neighbours.
+- **Short beats.** HappyWan needs at least 2 s of reference video, so shorter beats are padded by holding the last frame, then trimmed back.
+- **Short prompts.** Each beat's prompt follows Kie's official edit example: what changes (cast, style, what happens, notes), what stays (camera, framing, timing, motion from Video1), and one exclusions line. It is about 100 words.
+
 ![Dialogue example, depth look and notes](docs/screens/04-dialogue-depth-look-notes.png)
 
 ## Shortcuts
