@@ -16,7 +16,7 @@ MPFB humans, and the free Blender add-on pack (`blender/addons`, see `blendit ad
 | Free add-on pack (build, sim, camera, animate, render, edit) | `blender/addons`, Add-ons tab, `blendit addons` | Shipped (this change) |
 | GPU sand/snow/jello/mud/water | `blender/addons/mpm_grains.py` | Shipped (this change) |
 | HappyWan v2v generate (whole clip) | `/api/generate`, `server/kie.mjs` | Verified live Dec 11 (PR #1): upload + `happywan/video-prime` edit, 3 s 1080P = 257.6 credits |
-| Edit the real video | none | To build |
+| Edit the real video (VSE edit.blend, REAL lane, trim round-trip, H.264 fast-start export) | `src/core/edit.js`, `server/edit.mjs`, `blendit edit`, `/api/edit` | Shipped (to-do edcb5835) |
 | Re-edit loop | none | To build |
 
 ## The loop

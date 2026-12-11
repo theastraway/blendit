@@ -131,6 +131,7 @@ export function newProject(name = 'untitled', o = {}) {
     notes: [],
     reference: { name: '', duration: 0, beats: [] },
     beats: [],
+    edit: { music: '', bpm: 0, offset: 0 },
   };
 }
 
@@ -143,6 +144,7 @@ export function normalizeProject(p) {
   out.world = { ...d.world, ...(p.world || {}) };
   out.world.roads = (out.world.roads || []).filter((r) => Array.isArray(r.points) && r.points.length >= 2).map((r) => ({ width: 8, banks: 0, ...r }));
   out.dof = { ...d.dof, ...(p.dof || {}) };
+  out.edit = { ...d.edit, ...(p.edit || {}) };
   out.reference = { ...d.reference, ...(p.reference || {}) };
   out.camera = { keys: (p.camera?.keys || d.camera.keys).map((k) => ({ ...newCameraKey(k.t, k.pos), ...k, id: k.id || uid('ck') })) };
   out.objects = (p.objects || []).map((o) => ({ ...newObject(o.type || 'box'), ...o }));

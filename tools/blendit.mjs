@@ -26,6 +26,12 @@
 //                                  [--no-continuity] [--yes] [--max-usd 5]   real footage per beat (HappyWan edit via Kie);
 //                                  shows the cost first, sends only with BLENDIT_SEND=1 and --yes, never re-bills an unchanged beat
 //
+// Edit (cut the beats' real clips, or their blockouts, in Blender's sequencer; trims round-trip via project.json):
+//   node tools/blendit.mjs edit    <project.json|dir> [--music song.mp3] [--bpm 120|auto] [--no-render] [--fresh]   write edit.blend
+//   node tools/blendit.mjs edit    <project.json|dir> --pull                  read trims made in Blender back into project.json
+//   node tools/blendit.mjs edit    <project.json|dir> --trim b02 --in 0.4 --out 2.9   set one beat's trim (seconds in its clip)
+//   node tools/blendit.mjs edit    <project.json|dir> --export [--fast]       final MP4 (H.264 + fast start) in edit/final.mp4
+//
 // Blender add-ons (the free MIND Builder Pack, see blender/addons/pack.json):
 //   node tools/blendit.mjs addons  [list]  [--stage camera]                     what each add-on does and when to use it
 //   node tools/blendit.mjs addons  install [--only camera,edit] [--profile dir] install + enable them in Blender (free only)
@@ -277,6 +283,45 @@ switch (cmd) {
     console.log(`Re-designed ${p.shots.length} shots from ${p.beats.length} beats.`);
     printIssues(p);
     break;
+  }
+  case 'edit': {
+    const { buildEdit, pullEdit, exportEdit } = await import('../server/edit.mjs');
+    const { setBeatTrim } = await import('../src/core/edit.js');
+    let file = path.resolve(pos[0] || '.');
+    if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'project.json');
+    if (!fs.existsSync(file)) die(`No project at ${file}.`);
+    const log = (m) => console.log(m);
+    try {
+      if (flag('pull')) {
+        const r = pullEdit({ projectFile: file });
+        if (!r.changes.length) console.log('No trim changes in edit.blend.');
+        for (const c of r.changes) console.log(`  ${c.id}  in ${c.from.in ?? '-'} -> ${c.to.in}  out ${c.from.out ?? '-'} -> ${c.to.out}  (${c.to.clip})`);
+        if (r.changes.length) console.log(`Pulled ${r.changes.length} trim(s) into ${path.relative(process.cwd(), file)}`);
+        process.exit(0);
+      }
+      if (flag('trim')) {
+        const p = normalizeProject(JSON.parse(fs.readFileSync(file, 'utf8')));
+        const num = (n) => (flag(n) !== undefined && flag(n) !== true ? Number(flag(n)) : undefined);
+        const b = setBeatTrim(p, String(flag('trim')).toLowerCase(), { in: num('in'), out: num('out') });
+        if (!b) die(`No beat "${flag('trim')}".`);
+        save(file, p);
+        console.log(`${b.id}: in ${b.in} s, out ${b.out} s of ${b.clipDur} s (${b.clip}). Run "blendit edit" to rebuild edit.blend.`);
+        process.exit(0);
+      }
+      if (flag('export')) {
+        const r = exportEdit({ projectFile: file, engine: flag('fast') ? 'ffmpeg' : 'blender', log });
+        console.log(`Wrote ${path.relative(process.cwd(), r.out)}  ${r.duration.toFixed(2)} s, ${r.frames} frames @ ${r.fps.toFixed(2)} fps, H.264, fast start: ${r.faststart ? 'yes' : 'NO'}`);
+        process.exit(r.faststart ? 0 : 1);
+      }
+      const t0 = Date.now();
+      const r = await buildEdit({ projectFile: file, music: typeof flag('music') === 'string' ? flag('music') : undefined, bpm: flag('bpm') === true ? 'auto' : flag('bpm'), render: !flag('no-render'), pull: !flag('fresh'), log });
+      const b = r.blender;
+      for (const s of b.strips) console.log(`  ${s.beat}  ${s.kind.padEnd(8)} frames ${String(s.startF).padStart(4)}-${String(s.endF - 1).padEnd(4)} in ${s.inF}-${s.outF} of ${s.lenF}  ${s.clip || '(colour placeholder)'}`);
+      console.log(`Wrote ${path.relative(process.cwd(), r.blend)}: ${b.strips.length} beat strips (${b.strips.filter((s) => s.kind === 'real').length} real), ${b.captionCount} captions (${b.captions}), music ${b.music ? 'yes' : 'no'}, ${b.bpm ? `${b.bpmMarkers} BPM markers at ${b.bpm} (${b.bpmMode})` : 'no BPM grid'}, ${b.frames} frames, fast start ${b.faststart ? 'on' : 'off'} (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
+      const off = Object.entries(b.addons).filter(([, v]) => !v).map(([k]) => k);
+      if (off.length) console.log(`Not enabled in Blender: ${off.join(', ')}. Run "blendit addons install --only edit".`);
+    } catch (e) { die(e.message); }
+    process.exit(0);
   }
   case 'addons': {
     const dir = path.join(ROOT, 'blender', 'addons');

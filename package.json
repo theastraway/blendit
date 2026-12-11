@@ -14,6 +14,7 @@
     "dev": "node server/helper.mjs --dev",
     "build": "vite build",
     "test": "node tools/test.mjs && node tools/test-real.mjs",
+    "test:edit": "node tools/test-edit.mjs",
     "blendit": "node tools/blendit.mjs",
     "examples": "node tools/blendit.mjs build examples/snowy-pass.sheet.json --out examples/snowy-pass && node tools/blendit.mjs build examples/rooftop-runner.sheet.json --out examples/rooftop-runner && node tools/blendit.mjs build examples/two-person-dialogue.sheet.json --out examples/two-person-dialogue"
   },
