@@ -201,6 +201,31 @@ blender -b --python blender/addons/mpm_to_blender.py -- --cache /tmp/sand --save
 
 Where this is going (render to real video and edit it in the same project): [docs/LOOP.md](docs/LOOP.md).
 
+## Edit the real video (Blender VSE)
+
+`blendit edit` cuts the beats in Blender's sequencer. Each beat gets one strip on channel 2: its real v2v clip
+(`beats[].clip`, or `real/<beat>.mp4`) when there is one, otherwise its blockout clip `beats/<beat>.mp4`
+(rendered on demand). It also adds a caption per beat from `edit/edit.srt`, a music strip, BPM markers
+(audio_trigger_lite, tempo detected from the music when you don't give one), a marker per beat, and
+H.264 MP4 output with BL_FastStart switched on.
+
+```bash
+node tools/blendit.mjs edit projects/talk --music song.mp3 --bpm auto   # write projects/talk/edit.blend
+node tools/blendit.mjs edit projects/talk --pull                        # trims made in Blender -> project.json
+node tools/blendit.mjs edit projects/talk --trim b02 --in 0.4 --out 2.9 # trim a beat from the command line
+node tools/blendit.mjs edit projects/talk --export [--fast]             # edit/final.mp4, H.264 + fast start
+```
+
+Trims round-trip through `project.json`: `beats[].clip`, `in`, `out` (seconds inside the clip) and `clipDur`.
+In the editor the timeline has a **REAL** lane: green is a real clip, grey is the blockout. Drag the white
+handles to trim, or type in/out on the beat's card in the Beats tab. **Build edit.blend**, **Pull trims from Blender**
+and **Export MP4** are in the Beats tab. Rebuilding first pulls any trims you made in Blender (when edit.blend is
+newer than project.json), so neither side loses work. Clips at another frame rate are conformed to the project's
+rate in `edit/conform/` first.
+
+Blender 5.3 note: the SRT Subtitle Importer add-on's import fails on 5.3 (it passes `move_strips`, which Blender
+removed), so BlendIt builds the same captions as native text strips from `edit/edit.srt`. Its SRT export still works.
+
 ## Claude Code skill
 
 `skills/camera-control/SKILL.md` teaches an agent to use the command-line tool. It covers:
@@ -278,6 +303,8 @@ For each beat, BlendIt renders the blockout clip (`beats/bNN.mp4`), uploads it, 
 npm run dev                 # helper + Vite dev server with hot reload
 npm test                    # core tests (no browser, no network)
 node tools/ui-check.mjs     # headless end-to-end check against a running `npm start`
+npm run test:edit           # edit stage against real Blender + ffmpeg (build, round-trip trims, export)
+node tools/ui-edit-check.mjs  # headless check of the REAL lane and the Beats tab edit buttons
 ```
 
 The code is split into:

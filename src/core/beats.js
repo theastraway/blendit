@@ -377,7 +377,7 @@ export function normalizeBeats(list, duration) {
   if (!Array.isArray(list) || !list.length) return [];
   if (typeof list[0] === 'number') return [];
   const out = list.filter((b) => b && Number.isFinite(b.start) && Number.isFinite(b.end) && b.end > b.start)
-    .map((b, i) => ({ id: b.id || `b${String(i + 1).padStart(2, '0')}`, start: r2(b.start), end: r2(b.end), text: b.text || '', intent: INTENTS[b.intent] ? b.intent : 'explain', energy: b.energy || 'mid', what: b.what || '', notes: (b.notes || []).map((n) => (typeof n === 'string' ? { text: n } : n)), approved: !!b.approved, ...(Number.isInteger(b.w0) ? { w0: b.w0, w1: b.w1 } : {}) }))
+    .map((b, i) => ({ id: b.id || `b${String(i + 1).padStart(2, '0')}`, start: r2(b.start), end: r2(b.end), text: b.text || '', intent: INTENTS[b.intent] ? b.intent : 'explain', energy: b.energy || 'mid', what: b.what || '', notes: (b.notes || []).map((n) => (typeof n === 'string' ? { text: n } : n)), approved: !!b.approved, ...(Number.isInteger(b.w0) ? { w0: b.w0, w1: b.w1 } : {}), ...(b.clip ? { clip: String(b.clip) } : {}), ...(Number.isFinite(b.in) ? { in: b.in } : {}), ...(Number.isFinite(b.out) ? { out: b.out } : {}), ...(Number.isFinite(b.clipDur) ? { clipDur: b.clipDur } : {}) }))
     .sort((a, b) => a.start - b.start);
   if (duration && out.length) out[out.length - 1].end = Math.min(out[out.length - 1].end, duration);
   return out;

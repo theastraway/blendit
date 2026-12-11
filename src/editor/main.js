@@ -16,6 +16,7 @@ import { evaluate, sceneAt, keyWorldPos, followBase, worldToOffset, aimAngles, v
 import { CAMERA_PRESETS, SPEED_PRESETS, applyCameraPreset, applySpeedPreset, firstSubject } from '../core/presets.js';
 import { describeShot, buildPrompt, checkProject, pacing, exportSheet, estimateCost, presetLabel, notesIn, fmtS } from '../core/describe.js';
 import { buildFromSheet, validateSheet, slug, applySheetShots, setBeats } from '../core/sheet.js';
+import { laneTrim, setBeatTrim, isBlockoutClip } from '../core/edit.js';
 import { INTENTS, parseTranscript, splitBeats, tagBeats, designShots, roughCut, shotsInBeat, beatAt } from '../core/beats.js';
 import { blenderScript } from '../core/blender.js';
 import { addonsByStage, installCommand, packSummary } from '../core/addons.js';
@@ -33,7 +34,7 @@ const RENDER_MODE = params.has('render');
 const app = {
   p: newProject('untitled'),
   t: 0, playing: false, sel: null, version: 0,
-  history: [], hIndex: -1, helper: false, health: null,
+  history: [], hIndex: -1, helper: false, health: null, edit: null, editBusy: '',
   dirty: true, look: 'grey', lastFrame: performance.now(),
   shotIndex() { if (this.sel?.kind === 'shot') { const i = this.p.shots.findIndex((s) => s.id === this.sel.id); if (i >= 0) return i; } return shotAt(this.p, this.t); },
   requestDraw() { this.dirty = true; },
@@ -44,6 +45,7 @@ const app = {
   showTab(n) { showTab(n); },
   addNote(t0, t1) { const n = { id: uid('note'), t0: r2(t0), t1: r2(t1), what: '', fix: '' }; this.p.notes.push(n); this.sel = { kind: 'note', id: n.id }; this.commit('Add note'); showTab('notes'); setTimeout(() => document.querySelector(`[data-note="${n.id}"] textarea`)?.focus(), 30); },
   addCameraKey() { addCameraKey(); },
+  selectBeat(id) { showTab('beats'); setTimeout(() => document.querySelector(`[data-beat="${id}"]`)?.scrollIntoView({ block: 'nearest' }), 30); },
 };
 window.__app = app;
 let pathsDirty = false;
@@ -132,6 +134,38 @@ function loadProject(p, { fit = true } = {}) {
   if (fit) { frameAll(); plan.fit(app.p); }
   syncTopbar(); refreshPanels(); app.dirty = true;
   scheduleSave();
+  app.edit = null; loadEdit();
+}
+// ---------------------------------------------------------------- edit stage (Real lane + Blender VSE)
+async function loadEdit() {
+  if (!app.helper || !app.p.beats?.length || !app.p.name) return;
+  try { app.edit = await api(`/api/edit/${encodeURIComponent(app.p.name)}`); } catch { app.edit = null; }
+  app.dirty = true; if (activeTab() === 'beats') renderBeats();
+}
+/** Copy the server's resolved clip + trim fields onto our beats (project.json is shared with Blender). */
+function mergeEditBeats(beats) {
+  for (const sb of beats || []) {
+    const b = (app.p.beats || []).find((x) => x.id === sb.id); if (!b) continue;
+    for (const k of ['clip', 'in', 'out', 'clipDur']) if (sb[k] !== undefined) b[k] = sb[k];
+  }
+}
+async function editAction(action, extra = {}) {
+  if (!app.helper) return toast('The edit stage needs the local helper (npm start)');
+  if (!app.p.beats?.length) return toast('No beats yet: import a transcript first');
+  if (app.editBusy) return;
+  const label = { build: 'Building edit.blend in Blender…', pull: 'Reading trims from edit.blend…', export: 'Exporting the final MP4…' }[action];
+  app.editBusy = action; renderBeats(); toast(label);
+  try {
+    clearTimeout(saveTimer);
+    await api(`/api/projects/${encodeURIComponent(app.p.name)}?autosave=1`, { method: 'PUT', body: JSON.stringify(app.p) });
+    const r = await api(`/api/edit/${encodeURIComponent(app.p.name)}`, { method: 'POST', body: JSON.stringify({ action, ...extra }) });
+    if (r.beats) { mergeEditBeats(r.beats); if (r.edit) app.p.edit = r.edit; app.commit(action === 'pull' ? 'Pull trims' : 'Edit build'); }
+    app.edit = r.status || app.edit;
+    if (action === 'build') toast(`edit.blend: ${r.blender.strips.length} beat strips (${r.blender.strips.filter((x) => x.kind === 'real').length} real), ${r.blender.captionCount} captions, ${r.seconds} s`);
+    if (action === 'pull') toast(r.changes.length ? `Pulled ${r.changes.length} trim(s) from Blender: ${r.changes.map((c) => c.id).join(', ')}` : 'No trim changes in edit.blend');
+    if (action === 'export') { toast(`Final MP4: ${r.duration.toFixed(2)} s, fast start ${r.faststart ? 'yes' : 'no'}`); window.open(r.url, '_blank'); }
+  } catch (e) { toast(`Edit ${action} failed: ${e.message}`); }
+  app.editBusy = ''; app.dirty = true; renderBeats();
 }
 
 // ---------------------------------------------------------------- selection + gizmo
@@ -552,14 +586,30 @@ function renderBeats() {
   el.innerHTML = `<h3>Beats <span class="hint">one idea per beat · cuts land on beats</span></h3>
     <div class="btnrow"><button data-act="beatImport">Import transcript</button><button data-act="beatPaste">Paste text</button>${beats.length ? '<button data-act="beatRedesign">Re-design shots</button><button data-exp="storyboard">Storyboard PNG</button>' : ''}</div>
     ${p.transcript ? `<div class="hint">From ${esc(p.transcript.name || 'pasted text')} · ${p.transcript.words} words · ${esc(p.transcript.source)}${rc && (rc.fillers.length || rc.gaps.length) ? ` · rough cut: ${rc.fillers.length} filler word(s), ${rc.gaps.length} pause(s), about ${rc.removable} s to trim` : ''}</div>` : ''}
+    ${beats.length ? editPanel() : ''}
     ${beats.length ? `<div class="hint">${beats.filter((b) => b.approved).length} of ${beats.length} approved <button class="small" data-act="beatApproveAll">Approve all</button></div>` : '<div class="hint">Import an SRT, VTT (YouTube auto-captions keep word timing), Whisper JSON or plain text. BlendIt cuts it into beats, gives each beat a job (hook, setup, reveal…) and designs a camera shot for every beat. Tip: load the reference video first so the beats match its length.</div>'}
     ${beats.map((b, i) => `<div class="note beat ${i === cur ? 'cur' : ''}" data-beat="${b.id}" style="border-left:3px solid ${INTENTS[b.intent]?.color || '#666'}">
       <div class="range"><b>${esc(b.id.toUpperCase())}</b>&nbsp;<select data-bf="intent">${Object.entries(INTENTS).map(([k, v]) => `<option value="${k}" ${b.intent === k ? 'selected' : ''}>${esc(v.label)}</option>`).join('')}</select>
         <span class="hint">&nbsp;${b.start.toFixed(1)}–${b.end.toFixed(1)} s · shot ${shotsInBeat(p, b).map((k) => k + 1).join(', ')}</span><span class="spacer"></span>
         <label class="hint"><input type="checkbox" data-bf="approved" ${b.approved ? 'checked' : ''}/> ok</label></div>
+      ${clipRow(b)}
       <div class="desc" data-bjump="${i}" style="cursor:pointer">${b.text ? `“${esc(b.text)}”` : '<i>no words</i>'}</div>
       <div class="hint">What happens</div><textarea data-bf="what" placeholder="what the viewer sees on this beat…">${esc(b.what || '')}</textarea>
       <div class="hint">Notes</div><textarea data-bf="notes" placeholder="change requests for this beat, one per line…">${esc((b.notes || []).map((n) => (typeof n === 'string' ? n : n.text)).join('\n'))}</textarea></div>`).join('')}`;
+}
+function editPanel() {
+  const e = app.edit; const busy = app.editBusy; const real = e ? Object.values(e.beats).filter((x) => x.kind === 'real').length : 0;
+  const dis = !app.helper || busy ? 'disabled' : '';
+  return `<div class="astage"><div class="ahead"><b>Edit</b> <span class="hint">cut the real clips in Blender's sequencer · trims round-trip through project.json</span></div>
+    <div class="btnrow"><button data-act="editBuild" ${dis}>${busy === 'build' ? 'Building…' : 'Build edit.blend'}</button><button data-act="editPull" ${dis || (!e?.blend ? 'disabled' : '')}>${busy === 'pull' ? 'Reading…' : 'Pull trims from Blender'}</button><button data-act="editExport" ${dis || (!e?.blend ? 'disabled' : '')}>${busy === 'export' ? 'Exporting…' : 'Export MP4'}</button></div>
+    <div class="hint">${!app.helper ? 'Open BlendIt with npm start to build the Blender edit.' : e ? `${real} of ${(app.p.beats || []).length} beats have a real clip · ${e.blend ? `edit.blend saved ${esc(new Date(e.blend.modified).toLocaleString())}` : 'no edit.blend yet'}${e.final ? ` · <a href="${esc(e.final)}" target="_blank">final.mp4</a>` : ''}` : 'Save the project, then build.'} · drag the white handles on the REAL lane to trim a beat.</div></div>`;
+}
+function clipRow(b) {
+  const st = app.edit?.beats?.[b.id]; const kind = st?.kind || (b.clip ? (isBlockoutClip(b.clip) ? 'blockout' : 'real') : 'none');
+  if (kind === 'none' && !b.clip) return '<div class="hint">Clip: none yet (Build edit.blend renders the blockout)</div>';
+  const lt = laneTrim(b, app.p.fps);
+  return `<div class="hint">Clip ${kind === 'real' ? '<b style="color:#3ad07f">REAL</b>' : 'blockout'} <code>${esc(b.clip || st?.clip || '')}</code></div>
+    <div class="range hint" style="flex-wrap:nowrap;gap:4px">in <input type="number" step="0.04" min="0" data-bt="in" value="${lt.in}" style="width:62px"/> out <input type="number" step="0.04" min="0" data-bt="out" value="${lt.out}" style="width:62px"/> <span style="white-space:nowrap">of ${lt.len.toFixed(2)} s</span></div>`;
 }
 // Blender add-ons tab: the free MIND Builder Pack, grouped by stage, with live status from the helper.
 const addonsState = { data: null, loading: false, checking: false, failed: false };
@@ -642,6 +692,9 @@ document.addEventListener('click', (e) => {
       api('/api/addons/check', { method: 'POST', body: '{}' }).then((r) => { toast(`${r.enabled}/${r.total} add-ons enabled in Blender ${r.blender}`); }, (e) => toast(`Check failed: ${e.message}`)).finally(() => { addonsState.checking = false; loadAddons(true); });
       return;
     }
+    case 'editBuild': return editAction('build');
+    case 'editPull': return editAction('pull');
+    case 'editExport': return editAction('export', { fast: e.shiftKey });
     case 'beatApproveAll': (app.p.beats || []).forEach((b) => { b.approved = true; }); return app.commit('Approve beats');
   }
 });
@@ -672,6 +725,11 @@ document.addEventListener('change', (e) => {
     else sh[d.shot] = t.value;
     app.sel = { kind: 'shot', id: sh.id };
     return app.commit('Shot');
+  }
+  if (d.bt) {
+    const id = t.closest('[data-beat]').dataset.beat; const b = (p.beats || []).find((x) => x.id === id); if (!b) return;
+    if (!b.clip && app.edit?.beats?.[id]?.clip) b.clip = app.edit.beats[id].clip;
+    setBeatTrim(p, id, { [d.bt]: num(t.value) }); return app.commit('Trim beat');
   }
   if (d.bf) {
     const b = (p.beats || []).find((x) => x.id === t.closest('[data-beat]').dataset.beat); if (!b) return;

@@ -4,9 +4,12 @@ import { speedAt } from '../core/curves.js';
 import { presetLabel } from '../core/describe.js';
 import { sortProject } from '../core/model.js';
 import { INTENTS } from '../core/beats.js';
+import { laneTrim, setBeatTrim, isBlockoutClip } from '../core/edit.js';
 
 const RED = '#e10600';
-const ROW = { ruler: [0, 20], shots: [20, 56], cam: [56, 74], notes: [74, 92], subj: 92 };
+const ROW = { ruler: [0, 20], shots: [20, 56], cam: [56, 74], notes: [74, 92], real: [92, 112], subj: 112 };
+// Real lane colours: the v2v clip, the blockout stand-in, nothing rendered yet.
+const LANE = { real: '#1f7a4a', blockout: '#4a4a4a', none: '#222' };
 const LEFT = 86;
 
 export class Timeline {
@@ -34,7 +37,7 @@ export class Timeline {
     ctx.font = '10px ui-sans-serif, -apple-system, sans-serif';
     // labels
     ctx.fillStyle = '#777';
-    ctx.fillText('SHOTS', 8, 41); ctx.fillText('CAMERA', 8, 69); ctx.fillText('NOTES', 8, 87);
+    ctx.fillText('SHOTS', 8, 41); ctx.fillText('CAMERA', 8, 69); ctx.fillText('NOTES', 8, 87); ctx.fillText('REAL', 8, 106);
     this.subjects().forEach((o, i) => ctx.fillText(o.name.slice(0, 12).toUpperCase(), 8, ROW.subj + 13 + i * 16));
     // beat lane: colored bands behind the ruler, one per beat
     for (const b of p.beats || []) {
@@ -84,6 +87,23 @@ export class Timeline {
       ctx.save(); ctx.beginPath(); ctx.rect(x0, 77, x1 - x0, 12); ctx.clip(); ctx.fillStyle = '#fff'; ctx.fillText((n.what || n.fix || 'note').slice(0, 80), x0 + 3, 86); ctx.restore();
     }
     if (this.drag?.kind === 'newnote') { const a = this.x(Math.min(this.drag.t0, this.drag.t1)), b = this.x(Math.max(this.drag.t0, this.drag.t1)); ctx.fillStyle = 'rgba(225,6,0,0.4)'; ctx.fillRect(a, 77, b - a, 12); }
+    // Real lane: per beat, the clip it cuts from (real v2v, else blockout) and the trimmed part of that clip
+    for (const b of p.beats || []) {
+      const x0 = this.x(b.start), x1 = this.x(b.end); const w = x1 - x0 - 2; if (w < 2) continue;
+      const kind = this.kindOf(b); const lt = laneTrim(b, p.fps);
+      const isSel = sel?.kind === 'beat' && sel.id === b.id;
+      ctx.fillStyle = '#161616'; ctx.fillRect(x0 + 1, 94, w, 16);
+      if (kind === 'none' && !b.clip) { ctx.strokeStyle = '#444'; ctx.setLineDash([3, 3]); ctx.strokeRect(x0 + 1.5, 94.5, w - 1, 15); ctx.setLineDash([]); }
+      else {
+        ctx.fillStyle = LANE[kind] || LANE.blockout; ctx.globalAlpha = 0.35; ctx.fillRect(x0 + 1, 94, w, 16); ctx.globalAlpha = 1;
+        ctx.fillRect(x0 + 1 + lt.a * w, 94, Math.max(2, (lt.z - lt.a) * w), 16);
+        ctx.fillStyle = '#fff'; ctx.fillRect(x0 + 1 + lt.a * w, 94, 2, 16); ctx.fillRect(x0 + lt.z * w - 1, 94, 2, 16);
+      }
+      if (isSel) { ctx.strokeStyle = RED; ctx.strokeRect(x0 + 1.5, 94.5, w - 1, 15); }
+      ctx.save(); ctx.beginPath(); ctx.rect(x0 + 1, 94, w, 16); ctx.clip(); ctx.fillStyle = '#eee';
+      const label = kind === 'none' && !b.clip ? `${b.id.toUpperCase()} no clip` : `${b.id.toUpperCase()} ${kind === 'real' ? 'REAL' : 'blockout'}${lt.trimmed ? ` ${lt.in.toFixed(2)}–${lt.out.toFixed(2)}/${lt.len.toFixed(2)}s` : ''}`;
+      ctx.fillText(label, x0 + 5, 106); ctx.restore();
+    }
     // subject keys (scene time mapped to output time)
     this.subjects().forEach((o, i) => {
       const y = ROW.subj + 9 + i * 16;
@@ -111,6 +131,15 @@ export class Timeline {
       for (const n of [...p.notes].reverse()) { if (Math.abs(this.x(n.t1) - x) < 4) return { kind: 'noteEnd', id: n.id }; if (x >= this.x(n.t0) && x <= this.x(n.t1)) return { kind: 'note', id: n.id }; }
       return { kind: 'newnote' };
     }
+    if (y < ROW.real[1]) {
+      const b = (p.beats || []).find((q) => x >= this.x(q.start) && x < this.x(q.end)); if (!b) return { kind: 'scrub' };
+      const x0 = this.x(b.start), w = this.x(b.end) - x0 - 2; const lt = laneTrim(b, p.fps);
+      if (b.clip || this.kindOf(b) !== 'none') {
+        if (Math.abs(x - (x0 + 1 + lt.a * w)) < 6) return { kind: 'trimIn', id: b.id };
+        if (Math.abs(x - (x0 + lt.z * w)) < 6) return { kind: 'trimOut', id: b.id };
+      }
+      return { kind: 'realbeat', id: b.id };
+    }
     const subs = this.subjects(); const i = Math.floor((y - ROW.subj) / 16);
     if (subs[i]) { const o = subs[i]; for (let j = 0; j < o.keys.length; j++) if (Math.abs(this.x(outputAt(p, o.keys[j].s)) - x) < 5) return { kind: 'objkey', id: o.id, index: j }; }
     return { kind: 'scrub' };
@@ -126,6 +155,8 @@ export class Timeline {
     if (h.kind === 'camkey') { this.app.select(h); const k = p.camera.keys.find((q) => q.id === h.id); this.app.setTime(k.t); this.drag = { ...h, moved: false }; return; }
     if (h.kind === 'note' || h.kind === 'noteEnd') { this.app.select({ kind: 'note', id: h.id }); this.app.showTab('notes'); this.drag = { ...h, t: this.t(x), moved: false }; return; }
     if (h.kind === 'newnote') { this.drag = { kind: 'newnote', t0: this.t(x), t1: this.t(x) }; return; }
+    if (h.kind === 'trimIn' || h.kind === 'trimOut') { this.drag = { ...h, moved: false }; return; }
+    if (h.kind === 'realbeat') { const b = p.beats.find((q) => q.id === h.id); this.app.selectBeat?.(b.id); this.app.setTime(b.start + 0.01); this.drag = { kind: 'scrub' }; return; }
     if (h.kind === 'objkey') { this.app.select(h); this.app.setTime(outputAt(p, p.objects.find((o) => o.id === h.id).keys[h.index].s)); return; }
   }
   move(e) {
@@ -140,6 +171,20 @@ export class Timeline {
     if (d.kind === 'note') { const n = p.notes.find((q) => q.id === d.id); const dt = t - d.t; const len = n.t1 - n.t0; n.t0 = Math.max(0, Math.min(p.duration - len, n.t0 + dt)); n.t1 = n.t0 + len; d.t = t; d.moved = true; this.app.changed(true); return; }
     if (d.kind === 'noteEnd') { const n = p.notes.find((q) => q.id === d.id); n.t1 = Math.max(n.t0 + 0.2, t); d.moved = true; this.app.changed(true); return; }
     if (d.kind === 'newnote') { d.t1 = t; this.app.requestDraw(); }
+    if (d.kind === 'trimIn' || d.kind === 'trimOut') {
+      // Drag a trim handle: the beat's lane box stands for the whole clip, so x maps to seconds in the clip.
+      const b = p.beats.find((q) => q.id === d.id); if (!b) return;
+      const x0 = this.x(b.start), w = this.x(b.end) - x0 - 2; const len = b.clipDur || (b.end - b.start);
+      const sec = Math.max(0, Math.min(1, (x - x0 - 1) / w)) * len;
+      if (!b.clip) b.clip = this.app.edit?.beats?.[b.id]?.clip || undefined;
+      setBeatTrim(p, b.id, d.kind === 'trimIn' ? { in: Math.min(sec, (b.out ?? len) - 1 / p.fps) } : { out: Math.max(sec, (b.in ?? 0) + 1 / p.fps) });
+      d.moved = true; this.app.changed(true); this.app.requestDraw();
+    }
+  }
+  kindOf(b) {
+    const st = this.app.edit?.beats?.[b.id];
+    if (st?.kind) return st.kind;
+    return b.clip ? (isBlockoutClip(b.clip) ? 'blockout' : 'real') : 'none';
   }
   up() {
     const d = this.drag; this.drag = null; if (!d) return;
@@ -149,6 +194,7 @@ export class Timeline {
       else this.app.requestDraw();
       return;
     }
+    if (d.moved && (d.kind === 'trimIn' || d.kind === 'trimOut')) { this.app.commit('Trim beat'); return; }
     if (d.moved) { sortProject(this.app.p); this.app.commit('Timeline edit'); }
   }
   dbl(e) {

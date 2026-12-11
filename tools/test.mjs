@@ -15,6 +15,7 @@ import { blenderScript } from '../src/core/blender.js';
 import { kieRequest, kieUpload, kieCreate, parseUpload, parseCreate, parseRecord, KIE_UPLOAD } from '../server/kie.mjs';
 import { validatePack, addonsByStage, installCommand, parseCheckOutput, packSummary, isFreeLicense, STAGES } from '../src/core/addons.js';
 import { execFileSync } from 'node:child_process';
+import { editPlan, stampPlan, trimOf, beatSource, planSrt, bpmFrames, estimateBpm, applyTrims, setBeatTrim, laneTrim, editScript, pullScript, EDIT_ADDONS } from '../src/core/edit.js';
 import { parseTranscript, splitBeats, tagBeats, beatSheet, roughCut, beatFingerprint, normalizeBeats } from '../src/core/beats.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -361,6 +362,77 @@ t('add-on pack: bundled Python scripts compile', () => {
   }
   const dry = execFileSync('python3', [path.join(dir, 'install_pack.py'), '--dry-run', '--blender', '/bin/echo', '--only', 'edit'], { encoding: 'utf8' });
   ok(dry.includes('extension install -s --enable power_sequencer,VSE_SRT_Subtitle_Importer_4_2_extension,') && !dry.includes('camera_shakify'), dry);
+});
+
+// ------------------------------------------------------------------ edit stage
+const editProj = () => normalizeProject({ ...newProject('cut'), fps: 24, beats: [
+  { id: 'b01', start: 0, end: 2, text: 'Hook line', intent: 'hook' },
+  { id: 'b02', start: 2, end: 5, text: '', intent: 'reveal', clip: 'takes/b02_v3.mp4', in: 0.5, out: 2.5 },
+  { id: 'b03', start: 5, end: 6 },
+] });
+t('edit: beat source prefers an explicit real clip, then real/, then the blockout', () => {
+  const have = (set) => (r) => set.includes(r);
+  ok(beatSource({ id: 'b02', clip: 'takes/x.mp4' }, have(['takes/x.mp4', 'beats/b02.mp4'])).kind === 'real');
+  ok(beatSource({ id: 'b02', clip: 'beats/b02.mp4' }, have(['real/b02.mp4', 'beats/b02.mp4'])).clip === 'real/b02.mp4');
+  ok(beatSource({ id: 'b02' }, have(['beats/b02.mp4'])).kind === 'blockout');
+  ok(beatSource({ id: 'b02', clip: 'gone.mp4' }, have([])).kind === 'none');
+});
+t('edit: trims clamp to the clip and snap to frames', () => {
+  const a = trimOf({ in: -1, out: 99 }, 3, 24); ok(a.inF === 0 && a.outF === 72 && a.out === 3, JSON.stringify(a));
+  const b = trimOf({ in: 0.51, out: 0.5 }, 3, 24); ok(b.inF === 12 && b.outF === 13, JSON.stringify(b));
+  const c = trimOf({}, 2.5, 24); ok(c.inF === 0 && c.outF === 60);
+});
+t('edit: plan lays beats end to end from frame 1, durations come from the trims', () => {
+  const p = editProj();
+  const plan = editPlan(p, { exists: (r) => ['beats/b01.mp4', 'takes/b02_v3.mp4'].includes(r), durations: { 'beats/b01.mp4': 2, 'takes/b02_v3.mp4': 4 } });
+  const [s1, s2, s3] = plan.strips;
+  ok(s1.kind === 'blockout' && s1.startF === 1 && s1.endF === 49, JSON.stringify(s1));
+  ok(s2.kind === 'real' && s2.inF === 12 && s2.outF === 60 && s2.startF === 49 && s2.endF === 97, JSON.stringify(s2));
+  ok(s3.kind === 'none' && s3.durF === 24 && s3.endF === 121);
+  ok(plan.frames === 120 && plan.seconds === 5);
+  stampPlan(p, plan);
+  ok(p.beats[1].clip === 'takes/b02_v3.mp4' && p.beats[1].in === 0.5 && p.beats[1].out === 2.5 && p.beats[1].clipDur === 4);
+  ok(p.beats[0].clip === 'beats/b01.mp4' && p.beats[0].out === 2 && !p.beats[2].clip);
+});
+t('edit: beat edit fields survive normalizeProject (project.json round-trip)', () => {
+  const p = normalizeProject(JSON.parse(JSON.stringify(editProj())));
+  ok(p.beats[1].clip === 'takes/b02_v3.mp4' && p.beats[1].in === 0.5 && p.beats[1].out === 2.5);
+  ok(p.edit && p.edit.bpm === 0 && p.edit.music === '');
+});
+t('edit: SRT captions follow the cut, wordless beats get their id and job', () => {
+  const plan = editPlan(editProj(), { exists: () => true, durations: { 'takes/b02_v3.mp4': 4 } });
+  const srt = planSrt(plan);
+  ok(srt.startsWith('1\n00:00:00,000 --> 00:00:02,000\nHook line\n'), srt);
+  ok(srt.includes('2\n00:00:02,000 --> 00:00:04,000\nB02 reveal\n'), srt);
+});
+t('edit: BPM grid frames and tempo estimate', () => {
+  const f = bpmFrames(120, 96, 24); ok(f.length === 8 && f[0] === 1 && f[1] === 13 && f[7] === 85, JSON.stringify(f));
+  ok(bpmFrames(60, 48, 24, { offset: 0.5 })[0] === 13);
+  ok(bpmFrames(0, 96).length === 0);
+  const rate = 11025, sec = 12, bpm = 128; const x = new Float32Array(rate * sec);
+  for (let k = 0; k * 60 / bpm < sec; k++) { const s0 = Math.round(k * 60 / bpm * rate); for (let i = 0; i < 400 && s0 + i < x.length; i++) x[s0 + i] = Math.sin(i * 0.3) * Math.exp(-i / 80); }
+  const est = estimateBpm(x, rate); ok(est && Math.abs(est.bpm - bpm) < 1.5, JSON.stringify(est));
+  ok(estimateBpm(new Float32Array(rate * 5), rate) === null);
+});
+t('edit: trims read from Blender apply to the beats and report changes', () => {
+  const p = editProj();
+  const ch = applyTrims(p, [{ beat: 'b02', clip: 'takes/b02_v3.mp4', inF: 24, outF: 72, lenF: 96 }, { beat: 'zz', inF: 0, outF: 1 }], 24);
+  ok(ch.length === 1 && ch[0].id === 'b02' && p.beats[1].in === 1 && p.beats[1].out === 3 && p.beats[1].clipDur === 4, JSON.stringify(ch));
+  ok(applyTrims(p, [{ beat: 'b02', clip: 'takes/b02_v3.mp4', inF: 24, outF: 72, lenF: 96 }], 24).length === 0, 'second apply is a no-op');
+});
+t('edit: editor trim sets the blockout clip by default and the lane shows the trimmed part', () => {
+  const p = editProj();
+  const b = setBeatTrim(p, 'b01', { in: 0.5 }); ok(b.clip === 'beats/b01.mp4' && b.in === 0.5 && b.out === 2 && b.clipDur === 2, JSON.stringify(b));
+  const lt = laneTrim(b, 24); ok(near(lt.a, 0.25) && near(lt.z, 1) && lt.trimmed);
+  ok(setBeatTrim(p, 'nope', {}) === null);
+});
+t('edit: Blender scripts are valid Python and use the pack add-ons', () => {
+  ok(EDIT_ADDONS.includes('power_sequencer') && EDIT_ADDONS.includes('audio_trigger_lite') && EDIT_ADDONS.includes('VSE_SRT_Subtitle_Importer_4_2_extension'));
+  const py = editScript({ fps: 24, resolution: [1920, 1080], strips: [{ id: 'b01', kind: 'real', clip: "it's.mp4", path: "/tmp/it's'''.mp4", inF: 0, outF: 10, intent: 'hook', text: 'Say "hi"' }], srt: '/tmp/e.srt', music: null, bpm: 120, bpmOffset: 0, out: '/tmp/e.blend', render: '//edit/final_' });
+  for (const [name, src] of [['edit_build', py], ['edit_pull', pullScript()]]) {
+    try { execFileSync('python3', ['-c', 'import ast,sys; ast.parse(sys.stdin.read())'], { input: src, stdio: 'pipe' }); } catch (e) { throw new Error(`${name}: ${e.stderr}`); }
+  }
+  ok(py.includes('import_srt') && py.includes('audio_trigger.create_markers') && py.includes('fast_start_settings_prop'));
 });
 
 console.log(`\n${pass} passed, ${fail} failed.`);

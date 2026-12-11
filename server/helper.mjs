@@ -21,6 +21,7 @@ const ADDONS = path.join(ROOT, 'blender', 'addons');
 const ADDON_STATUS = path.join(ROOT, '.cache', 'addons-status.json');
 const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
 let addonCheck = null; // one Blender check at a time
+const editJobs = new Set(); // one edit job per project at a time
 function runAddonCheck() {
   if (addonCheck) return addonCheck;
   const bl = findBlender();
@@ -165,6 +166,29 @@ async function handle(req, res, opts) {
     const out = path.join(dir, `${name}.blend`);
     await new Promise((resolve, reject) => { const pr = spawn(bl, ['-b', '--factory-startup', '--python', py, '--', out], { stdio: 'ignore' }); pr.on('close', (c) => (c === 0 ? resolve() : reject(new Error(`Blender exited ${c}`)))); });
     return json(res, 200, { ok: true, script: path.relative(ROOT, py), blend: path.relative(ROOT, out) });
+  }
+  if ((mm = /^\/api\/edit\/([^/]+)$/.exec(p))) {
+    // Edit stage: GET = clip per beat for the Real lane; POST {action: build|pull|export} runs it (trims come in through the normal project save).
+    const name = mm[1]; const dir = projectDir(name); const file = path.join(dir, 'project.json');
+    const { editStatus, buildEdit, pullEdit, exportEdit } = await import('./edit.mjs');
+    if (m === 'GET') { const st = editStatus({ dir, name }); return st ? json(res, 200, st) : json(res, 404, { error: 'Save the project first' }); }
+    if (m !== 'POST') return json(res, 405, { error: 'GET or POST' });
+    if (!fs.existsSync(file)) return json(res, 404, { error: 'Save the project first' });
+    const b = JSON.parse((await readBody(req)).toString('utf8') || '{}');
+    if (editJobs.has(name)) return json(res, 409, { error: 'An edit job is already running for this project' });
+    editJobs.add(name);
+    try {
+      const log = []; const note = (x) => log.push(x);
+      let out;
+      if (b.action === 'pull') { const r = pullEdit({ projectFile: file }); out = { changes: r.changes, beats: r.project.beats }; }
+      else if (b.action === 'export') { const r = exportEdit({ projectFile: file, engine: b.fast ? 'ffmpeg' : 'blender', log: note }); out = { ...r, out: path.relative(ROOT, r.out), url: `/files/${name}/edit/final.mp4` }; }
+      else if (!b.action || b.action === 'build') {
+        const music = b.music && typeof b.music === 'string' ? safeJoin(dir, b.music) : undefined;
+        const r = await buildEdit({ projectFile: file, music: music || undefined, bpm: b.bpm, render: b.render !== false, pull: b.pull !== false, log: note });
+        out = { blend: path.relative(ROOT, r.blend), blender: r.blender, pulled: r.pulled, beats: r.project.beats, edit: r.project.edit, seconds: r.plan.seconds };
+      } else return json(res, 400, { error: 'action must be build, pull or export' });
+      return json(res, 200, { ok: true, log, ...out, status: editStatus({ dir, name }) });
+    } catch (e) { return json(res, 500, { error: e.message }); } finally { editJobs.delete(name); }
   }
   if (p === '/api/addons' && m === 'GET') {
     const pack = readJson(path.join(ADDONS, 'pack.json')); if (!pack) return json(res, 500, { error: 'blender/addons/pack.json missing' });
