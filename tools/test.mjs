@@ -374,6 +374,7 @@ t('edit: beat source prefers an explicit real clip, then real/, then the blockou
   const have = (set) => (r) => set.includes(r);
   ok(beatSource({ id: 'b02', clip: 'takes/x.mp4' }, have(['takes/x.mp4', 'beats/b02.mp4'])).kind === 'real');
   ok(beatSource({ id: 'b02', clip: 'beats/b02.mp4' }, have(['real/b02.mp4', 'beats/b02.mp4'])).clip === 'real/b02.mp4');
+  ok(beatSource({ id: 'b02', clip: 'beats/b02.mp4' }, have(['real/real_b02.mp4', 'real/b02.mp4'])).clip === 'real/real_b02.mp4', 'render --real output wins');
   ok(beatSource({ id: 'b02' }, have(['beats/b02.mp4'])).kind === 'blockout');
   ok(beatSource({ id: 'b02', clip: 'gone.mp4' }, have([])).kind === 'none');
 });

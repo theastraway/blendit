@@ -31,7 +31,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'blendit-edit-'));
 const projectFile = path.join(dir, 'project.json');
 const clip = (rel, sec, fps, color) => { fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); run(ff, ['-y', '-v', 'error', '-f', 'lavfi', '-i', `testsrc2=size=640x360:rate=${fps}:duration=${sec}`, '-vf', `drawbox=c=${color}@0.5:t=fill`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', path.join(dir, rel)]); };
 clip('beats/b01.mp4', 2, 24, 'red');
-clip('real/b02.mp4', 4, 30, 'green');
+clip('real/real_b02.mp4', 4, 30, 'green');
 clip('beats/b03.mp4', 1.5, 24, 'blue');
 run(ff, ['-y', '-v', 'error', '-f', 'lavfi', '-i', "aevalsrc='0.8*sin(2*PI*880*t)*exp(-40*mod(t\\,0.5))':s=44100:d=10", '-c:a', 'pcm_s16le', path.join(dir, 'music.wav')]);
 const p0 = normalizeProject({ ...newProject('edit-test'), fps: 24, aspect: '16:9', duration: 6.5, beats: [
@@ -102,7 +102,7 @@ await t('round trip 1: a trim made in Blender pulls back into project.json', asy
   ok(r.changes.length === 1 && r.changes[0].id === 'b02', JSON.stringify(r.changes));
   const p = normalizeProject(JSON.parse(fs.readFileSync(projectFile, 'utf8')));
   const b = p.beats[1];
-  ok(b.clip === 'real/b02.mp4' && b.in === 0.5 && b.out === 3.75 && b.clipDur === 4, JSON.stringify(b));
+  ok(b.clip === 'real/real_b02.mp4' && b.in === 0.5 && b.out === 3.75 && b.clipDur === 4, JSON.stringify(b));
   ok(pullEdit({ projectFile }).changes.length === 0, 'a second pull should change nothing');
 });
 
@@ -122,7 +122,7 @@ await t('round trip 2: a trim set in BlendIt rebuilds into Blender (and keeps th
 
 await t('status: Real lane sees the real clip and the edit.blend', async () => {
   const st = editStatus({ dir, name: 'edit-test' });
-  ok(st.beats.b02.kind === 'real' && st.beats.b01.kind === 'blockout' && st.beats.b02.url === '/files/edit-test/real/b02.mp4', JSON.stringify(st.beats));
+  ok(st.beats.b02.kind === 'real' && st.beats.b01.kind === 'blockout' && st.beats.b02.url === '/files/edit-test/real/real_b02.mp4', JSON.stringify(st.beats));
   ok(st.blend && st.seconds === 6, JSON.stringify(st));
 });
 

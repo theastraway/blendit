@@ -20,7 +20,7 @@ if (!findChrome() || !ff || !findBlender()) { console.log('skip: needs Chrome, f
 const projects = fs.mkdtempSync(path.join(os.tmpdir(), 'blendit-ui-edit-'));
 const dir = path.join(projects, 'edit-ui'); fs.mkdirSync(dir);
 const clip = (rel, sec, color) => { fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); spawnSync(ff, ['-y', '-v', 'error', '-f', 'lavfi', '-i', `testsrc2=size=640x360:rate=24:duration=${sec}`, '-vf', `drawbox=c=${color}@0.5:t=fill`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', path.join(dir, rel)]); };
-clip('beats/b01.mp4', 2, 'red'); clip('real/b02.mp4', 4, 'green'); clip('beats/b03.mp4', 2, 'blue');
+clip('beats/b01.mp4', 2, 'red'); clip('real/real_b02.mp4', 4, 'green'); clip('beats/b03.mp4', 2, 'blue');
 fs.writeFileSync(path.join(dir, 'project.json'), JSON.stringify(normalizeProject({ ...newProject('edit-ui'), title: 'Edit UI check', fps: 24, duration: 7, beats: [
   { id: 'b01', start: 0, end: 2, text: 'Open on the car', intent: 'hook' },
   { id: 'b02', start: 2, end: 5, text: 'The real shot', intent: 'reveal' },
@@ -47,7 +47,7 @@ try {
   await page.click('[data-act="editBuild"]');
   await page.waitForFunction(() => !window.__app.editBusy && window.__app.edit?.blend, { timeout: 180000 });
   const after = await page.evaluate(() => window.__app.p.beats.map((b) => ({ id: b.id, clip: b.clip, in: b.in, out: b.out, clipDur: b.clipDur })));
-  ok('Build edit.blend from the Beats tab', fs.existsSync(path.join(dir, 'edit.blend')) && after[1].clip === 'real/b02.mp4' && after[1].clipDur === 4, JSON.stringify(after[1]));
+  ok('Build edit.blend from the Beats tab', fs.existsSync(path.join(dir, 'edit.blend')) && after[1].clip === 'real/real_b02.mp4' && after[1].clipDur === 4, JSON.stringify(after[1]));
   // Drag b02's in-handle on the REAL lane to about a quarter of its clip.
   const box = await page.$eval('#timeline', (c) => { const r = c.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width }; });
   const lx = (t) => box.x + 86 + (t / 7) * (box.w - 86 - 10);
@@ -58,7 +58,7 @@ try {
   ok('Drag the trim handle on the REAL lane', b2.in > 0.8 && b2.in < 1.2 && b2.out === 4, `in ${b2.in} out ${b2.out}`);
   await new Promise((r) => setTimeout(r, 1500)); // autosave to project.json
   const saved = JSON.parse(fs.readFileSync(path.join(dir, 'project.json'), 'utf8')).beats[1];
-  ok('Trim saved to project.json beats[].in/out', saved.in === b2.in && saved.clip === 'real/b02.mp4', JSON.stringify(saved));
+  ok('Trim saved to project.json beats[].in/out', saved.in === b2.in && saved.clip === 'real/real_b02.mp4', JSON.stringify(saved));
   fs.mkdirSync(SCREENS, { recursive: true });
   await page.screenshot({ path: path.join(SCREENS, 'edit-real-lane.png') });
   // Rebuild so Blender gets the trim, then check Blender reports it.

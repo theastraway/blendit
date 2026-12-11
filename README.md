@@ -204,7 +204,7 @@ Where this is going (render to real video and edit it in the same project): [doc
 ## Edit the real video (Blender VSE)
 
 `blendit edit` cuts the beats in Blender's sequencer. Each beat gets one strip on channel 2: its real v2v clip
-(`beats[].clip`, or `real/<beat>.mp4`) when there is one, otherwise its blockout clip `beats/<beat>.mp4`
+(`beats[].clip`, or `real/real_<beat>.mp4` from `render --real`) when there is one, otherwise its blockout clip `beats/<beat>.mp4`
 (rendered on demand). It also adds a caption per beat from `edit/edit.srt`, a music strip, BPM markers
 (audio_trigger_lite, tempo detected from the music when you don't give one), a marker per beat, and
 H.264 MP4 output with BL_FastStart switched on.

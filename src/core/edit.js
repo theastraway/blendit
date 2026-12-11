@@ -16,17 +16,20 @@ export const EDIT_DIR = 'edit';
 export const EDIT_ADDONS = ['power_sequencer', 'VSE_SRT_Subtitle_Importer_4_2_extension', 'audio_trigger_lite', 'BL_FastStart'];
 
 export const blockoutClip = (b) => `beats/${b.id}.mp4`;
-export const realClip = (b) => `real/${b.id}.mp4`;
+/** Where `render --real` (server/real.mjs) writes a beat's v2v clip, trimmed to the beat. */
+export const realClip = (b) => `real/real_${b.id}.mp4`;
+const REAL_CLIPS = (b) => [realClip(b), `real/${b.id}.mp4`];
 export const isBlockoutClip = (clip) => /^beats\/[^/]+\.mp4$/.test(String(clip || ''));
 
 /**
  * The clip a beat cuts from. Order: an explicit real clip (beats[].clip that is not a blockout clip),
- * then real/<id>.mp4 (where per-beat v2v writes), then the blockout clip beats/<id>.mp4, else none.
+ * then real/real_<id>.mp4 (where `render --real` writes; real/<id>.mp4 also works), then the blockout
+ * clip beats/<id>.mp4, else none.
  * `exists(relPath)` says whether a file is there.
  */
 export function beatSource(b, exists = () => false) {
   if (b.clip && !isBlockoutClip(b.clip) && exists(b.clip)) return { kind: 'real', clip: b.clip };
-  if (exists(realClip(b))) return { kind: 'real', clip: realClip(b) };
+  for (const c of REAL_CLIPS(b)) if (exists(c)) return { kind: 'real', clip: c };
   if (exists(blockoutClip(b))) return { kind: 'blockout', clip: blockoutClip(b) };
   return { kind: 'none', clip: null };
 }
