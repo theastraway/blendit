@@ -56,6 +56,8 @@ The editor works without them. Only those exports need them. Other settings are 
 - Storyboard PNG: two shot-camera stills per beat with the words, job and notes. Approve this before rendering.
 - `render --beats` writes one MP4 per beat to `beats/`, with a fingerprint per beat, and joins them. Re-running it renders only the beats whose camera, shots or scene changed.
 - The Blender export adds a timeline marker per beat, a `blendit_beats.txt` text block and `--beat b03` to set the frame range to one beat.
+- Re-edit: a note on one beat (typed in the Beats tab, passed on the command line, or left as a `note: ...` marker in `edit.blend`) re-designs that beat's camera, re-renders only its blockout, runs `render --real` for only that beat, and swaps only its strip in `edit.blend` (same frames, same trim). Every other beat's files stay byte-identical, and a report shows what re-billed with sha256 before and after. Real clips are cached by the beat's exact frames, prompt, model and resolution, so `reedit --undo` costs nothing. `render --real` uses the same exact key now, so editing one beat no longer re-bills its neighbours. See [docs/REEDIT.md](docs/REEDIT.md).
+- Match-move: `blendit track` pins a title, logo or image to a surface in a real clip (planar tracking), so overlays stick without another video-to-video pass. The tracks also go into a `.blend` Movie Clip for Blender's camera solver or `pcam_solver`.
 
 **Timeline**
 - Split shots, hard cuts or continuous takes, and drag shot edges.
@@ -148,6 +150,10 @@ node tools/blendit.mjs beat    projects/talk/project.json --id b03 --note "tight
 node tools/blendit.mjs redesign projects/talk/project.json              # re-design shots from the beats
 node tools/blendit.mjs render  projects/talk/project.json --storyboard  # two stills per beat
 node tools/blendit.mjs render  projects/talk/project.json --beats [--only b03,b04] [--force]
+node tools/blendit.mjs reedit  projects/talk --beat b03 --note "tighter on her"   # one beat: redesign, render, v2v, swap
+node tools/blendit.mjs reedit  projects/talk --vse                     # apply Beats-tab notes and edit.blend "note:" markers
+node tools/blendit.mjs reedit  projects/talk --undo                    # put the last re-edit back (free)
+node tools/blendit.mjs track   real_b03.mp4 --region 0.4,0.4,0.2,0.1 --text MIND --blend tracks.blend
 ```
 
 With `--sheet`, the beats keep that sheet's cast, props, roads and style and stretch its cast timing to the new length. Without it, BlendIt uses a talking-head stage: a presenter, a back wall and two lights.
@@ -301,7 +307,7 @@ For each beat, BlendIt renders the blockout clip (`beats/bNN.mp4`), uploads it, 
 
 ```bash
 npm run dev                 # helper + Vite dev server with hot reload
-npm test                    # core tests (no browser, no network)
+npm test                    # core + re-edit tests (no browser, no network, no paid calls)
 node tools/ui-check.mjs     # headless end-to-end check against a running `npm start`
 npm run test:edit           # edit stage against real Blender + ffmpeg (build, round-trip trims, export)
 node tools/ui-edit-check.mjs  # headless check of the REAL lane and the Beats tab edit buttons

@@ -37,6 +37,17 @@
 //   node tools/blendit.mjs addons  install [--only camera,edit] [--profile dir] install + enable them in Blender (free only)
 //   node tools/blendit.mjs addons  check   [--profile dir] [--smoke]           which are enabled in Blender (exit 1 if any missing)
 //   node tools/blendit.mjs addons  paid                                         paid add-ons we flagged instead of buying
+//
+// Re-edit (a note on one beat re-does only that beat, see docs/REEDIT.md):
+//   node tools/blendit.mjs reedit  <project dir|project.json> (--beat b03 | --t 9.2 | --frame 220) --note "tighter" [--preset close-up]
+//                                  [--vse] [--prime] [--res 1080P] [--no-continuity] [--yes] [--max-usd 5] [--no-edit]
+//                                  redesign -> re-render that blockout -> render --real for that beat only (cache;
+//                                  sends only with BLENDIT_SEND=1 and --yes) -> swap its strip in edit.blend -> sha256 report
+//   node tools/blendit.mjs reedit  <dir> [--vse]                               apply notes typed in the Beats tab since the last
+//                                                                              re-edit (and "note: ..." markers left in edit.blend)
+//   node tools/blendit.mjs reedit  <dir> --undo                                put the last re-edit back (real clips from the cache, free)
+//   node tools/blendit.mjs track   <real.mp4> --region x,y,w,h [--text MIND | --image logo.png] [--start s --end s]
+//                                  [--out f.mp4] [--blend tracks.blend]       pin an overlay to a surface (match-move)
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -362,6 +373,31 @@ switch (cmd) {
       fs.writeFileSync(path.join(ROOT, '.cache', 'addons-status.json'), JSON.stringify({ ...st, checked: new Date().toISOString() }, null, 1));
       if (!st.ok) process.exit(1);
     } else die('addons: list | install | check | paid');
+    break;
+  }
+  case 'reedit': {
+    const target = pos[0] || die('Give a project folder or project.json.');
+    const dir = target.endsWith('.json') ? path.dirname(path.resolve(target)) : path.resolve(target);
+    const notes = [];
+    const num = (v) => (v === undefined || v === true ? undefined : Number(v));
+    if (flag('beat') || flag('t') !== undefined || flag('frame') !== undefined) notes.push({ beat: flag('beat') === true ? undefined : flag('beat'), t: num(flag('t')), frame: num(flag('frame')), text: flag('note') === true ? '' : flag('note', ''), preset: flag('preset') === true ? null : flag('preset', null) });
+    else if (flag('note')) die('Say which beat the note is on: --beat b03, --t 9.2 (seconds) or --frame 220.');
+    const { reedit } = await import('../server/reedit.mjs');
+    const approve = !!flag('yes') && process.env.BLENDIT_SEND === '1';
+    const client = approve ? (await import('../server/kie.mjs')).kieClient() : null;
+    const r = await reedit({ dir, notes, vse: !!flag('vse'), model: flag('prime') ? 'happywan/video-prime' : 'happywan/video', resolution: typeof flag('res') === 'string' ? flag('res').toUpperCase() : '1080P', continuity: !flag('no-continuity'), width: +flag('width', 1280), look: flag('look') || 'grey', edit: !flag('no-edit'), undo: !!flag('undo'), approve, client, maxUsd: flag('max-usd') !== undefined ? Number(flag('max-usd')) : null, log: (m) => console.log(m) });
+    console.log('\n' + r.report.markdown);
+    console.log(`Report: ${r.reportFile}`);
+    if (!r.report.ok) process.exit(1);
+    break;
+  }
+  case 'track': {
+    const clip = pos[0] || die('Give a real clip (mp4).');
+    const { track } = await import('../server/track.mjs');
+    const r = track({ clip, out: flag('out'), text: flag('text'), image: flag('image'), region: flag('region'), start: +flag('start', 0), end: +flag('end', 0), grow: flag('grow'), blend: flag('blend'), log: (m) => console.log(m) });
+    console.log(`Tracked ${r.frames} frames -> ${r.out}`);
+    console.log(`Drift of held-out points: median ${r.drift_px.median?.toFixed(2)} px, p95 ${r.drift_px.p95?.toFixed(2)} px (${r.drift_pct_of_overlay.p95?.toFixed(2)}% of the overlay). Fit error ${r.fit_err_px.median?.toFixed(2)} px. Overlay moved ${r.overlay_travel_px} px.`);
+    if (r.blend) console.log(`Blender: ${r.blend.tracks} tracks, ${r.blend.markers} markers -> ${r.blend.blend} (corner_* tracks make a plane track)`);
     break;
   }
   case 'presets':

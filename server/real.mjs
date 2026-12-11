@@ -13,7 +13,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { normalizeProject } from '../src/core/model.js';
-import { beatPrompt, realMaterial, realPlan, MIN_REF_SECONDS } from '../src/core/real.js';
+import { beatPrompt, realMaterial, realMaterialV1, realPlan, MIN_REF_SECONDS } from '../src/core/real.js';
 import { editTaskBody, waitTask } from './kie.mjs';
 import { findFfmpeg } from './paths.mjs';
 
@@ -64,6 +64,19 @@ export function joinClips(files, out) {
 
 export function cacheKey(material) { return crypto.createHash('sha256').update(material).digest('hex').slice(0, 20); }
 
+/** Per beat: the prompt render --real sends, its cache key, and the v1 key (still accepted as cached). */
+export function realKeys(p, { model = 'happywan/video', resolution = '1080P', continuity = true, width = 1280, look = 'grey' } = {}) {
+  const prompts = {}, keys = {}, legacyKeys = {};
+  resolution = String(resolution).toUpperCase();
+  (p.beats || []).forEach((b, i) => {
+    prompts[b.id] = beatPrompt(p, b, { continuity: continuity && i > 0 });
+    const m = { model, resolution, prompt: prompts[b.id], width, look };
+    keys[b.id] = cacheKey(realMaterial(p, b, m));
+    legacyKeys[b.id] = cacheKey(realMaterialV1(p, b, m));
+  });
+  return { prompts, keys, legacyKeys };
+}
+
 function readManifest(file) {
   try { const j = JSON.parse(fs.readFileSync(file, 'utf8')); return j && typeof j === 'object' ? j : {}; } catch { return {}; }
 }
@@ -89,12 +102,8 @@ export async function renderReal({
   const man = readManifest(manFile);
   man.beats = man.beats || {};
   const fileFor = (b) => path.join(dir, `real_${b.id}.mp4`);
-  const prompts = {}, keys = {};
-  p.beats.forEach((b, i) => {
-    prompts[b.id] = beatPrompt(p, b, { continuity: continuity && i > 0 });
-    keys[b.id] = cacheKey(realMaterial(p, b, { model, resolution, prompt: prompts[b.id], width, look }));
-  });
-  const plan = realPlan(p, { manifest: man.beats, keys, only, force, model, resolution, exists: fs.existsSync, fileFor });
+  const { prompts, keys, legacyKeys } = realKeys(p, { model, resolution, continuity, width, look });
+  const plan = realPlan(p, { manifest: man.beats, keys, legacyKeys, only, force, model, resolution, exists: fs.existsSync, fileFor });
   const tooLong = plan.rows.filter((r) => r.tooLong);
   if (tooLong.length) throw new Error(`Beats over 45 s cannot be sent: ${tooLong.map((r) => r.id).join(', ')}. Split them.`);
   const result = { plan, prompts, sent: [], resumed: [], cached: plan.rows.filter((r) => r.action === 'cached').map((r) => r.id), billed: 0, out: path.join(outDir, 'real.mp4'), files: [] };

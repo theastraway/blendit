@@ -320,6 +320,15 @@ export function designShots(beats, cast = [], { maxShot = 6, presets = null } = 
   return shots;
 }
 
+/** The camera templates that suit one beat, best first (same rules as designShots). Used by the re-edit loop. */
+export function presetChoices(beat, cast = []) {
+  const people = cast.filter((c) => (c.type || 'person') === 'person').length;
+  const subj = subjectFor(beat, cast);
+  const kind = subj && VEHICLES.has(subj.type) ? 'vehicle' : subj && !subj.path && (subj.presenter || cast.length === 1) ? 'presenter' : 'person';
+  const list = kind === 'presenter' ? PRESENTER[beat.intent] || PRESENTER.explain : (PICKS[beat.intent] || PICKS.explain)[kind];
+  return { kind, subject: subj?.id || null, presets: list.filter((id) => !TWO_PEOPLE.has(id) || people >= 2) };
+}
+
 // A talking-head stage for when no scene is given: the host, a back wall and two lights (no desk: it blocks low angles).
 export const DEFAULT_STAGE = {
   ground: 'floor',
