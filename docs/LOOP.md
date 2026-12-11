@@ -15,7 +15,7 @@ MPFB humans, and the free Blender add-on pack (`blender/addons`, see `blendit ad
 | Blender export (.blend with beat markers) | `src/core/blender.js`, `/api/blender` | Shipped |
 | Free add-on pack (build, sim, camera, animate, render, edit) | `blender/addons`, Add-ons tab, `blendit addons` | Shipped (this change) |
 | GPU sand/snow/jello/mud/water | `blender/addons/mpm_grains.py` | Shipped (this change) |
-| HappyWan v2v generate | `/api/generate` | **Dry run only**: never sent, upload URL and Prime id unverified |
+| HappyWan v2v generate (whole clip) | `/api/generate`, `server/kie.mjs` | Verified live Dec 11 (PR #1): upload + `happywan/video-prime` edit, 3 s 1080P = 257.6 credits |
 | Edit the real video | none | To build |
 | Re-edit loop | none | To build |
 
@@ -48,7 +48,8 @@ HappyWan `edit` keeps layout and motion from Video1. The prompt comes from `buil
 - Cache key = beat fingerprint (already in `beats.js`) + prompt + model + resolution. Unchanged beats
   never re-bill. Cost shown before sending (`estimateCost`); paid sending stays behind `BLENDIT_SEND=1`.
 - Continuity: pass the previous beat's last frame as an image reference so beats cut together.
-- Kie upload: verify the file-upload endpoint and the Prime model id with one 480P 3 s test (~$0.10).
+- Kie upload and the Prime model id are verified (PR #1, fixtures in `tools/fixtures/kie/`); per-beat calls
+  reuse `server/kie.mjs`. Paid sends render at 1080P (Anthony's rule, Dec 11 decision).
 
 ### 3. Edit the real video (edit)
 - `blendit edit <project>` writes `edit.blend`: a VSE timeline with one strip per beat (real clip if present,
@@ -64,7 +65,7 @@ A note on a beat (Beats tab or VSE marker) → `redesign` that beat only → re-
 pcam_solver) lets 3D overlays (logos, titles, MIND props) stick to the real clip without another v2v pass.
 
 ## Staged follow-ups (MIND to-dos)
-1. **v2v live test**: verify Kie upload + Prime id, one 480P 3 s paid test (~$0.10), keep behind BLENDIT_SEND.
+1. ~~**v2v live test**~~: done in PR #1 (Dec 11, task d93b296c, 1080P).
 2. **Per-beat v2v with cache**: `render --real` per beat, fingerprint cache, continuity frame, cost gate.
 3. **Edit stage**: `blendit edit` → VSE `.blend` with beat strips, SRT, music, BPM markers; Real lane in the editor.
 4. **Re-edit loop**: note → redesign one beat → re-render → re-v2v → swap, with a diff view of what re-billed.
